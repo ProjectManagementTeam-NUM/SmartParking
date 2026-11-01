@@ -1,0 +1,28 @@
+@theme {
+  --color-background: #10141c;
+  --color-background-soft: #151b25;
+  --color-surface: #171e29;
+  --color-surface-high: #202a38;
+  --color-accent: #61c8f3;
+  --color-success: #55d6be;
+  --color-danger: #ff756c;
+  --color-content: #f7f9fc;
+  --color-content-muted: #98a4b7;
+  --font-sans: "Onest", system-ui, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: var(--color-background);
+  --bg-soft: var(--color-background-soft);
+  --surface: var(--color-surface);
+  --surface-high: var(--color-surface-high);
+  --cyan: var(--color-accent);
+  --mint: var(--color-success);
+  --coral: var(--color-danger);
+  --white: var(--color-content);
+  --muted: var(--color-content-muted);
+  --line: rgb(255 255 255 / 9%);
+  --shell: min(1240px, calc(100vw - 64px));
+}

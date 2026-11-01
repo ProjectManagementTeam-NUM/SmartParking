@@ -11,19 +11,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@smart-parking/api-client": "*",
-    "@smart-parking/i18n": "*",
-    "@smart-parking/shared": "*",
-    "@smart-parking/ui": "*",
-    "@tanstack/react-query": "^5.87.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "lucide-react": "^1.66.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-i18next": "^15.7.3"
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.13",
+    "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^5.0.2",
-    "tailwindcss": "^4.1.13",
+    "tailwindcss": "^4.3.3",
     "vite": "^7.1.5"
   }
 }
