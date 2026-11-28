@@ -35,6 +35,10 @@ IR_ACTIVE_LOW = True          # IR module output LOW = object detected
 IR_ON_MS = 150                # car must be seen this long at the gate
 IR_OFF_MS = 400               # and gone this long before it counts as passed
 GATE_CLOSE_DELAY_MS = 2000    # barrier closes this long after the car has passed
+# Exit: no sensor inside the gate, so a slot turning OCCUPIED -> FREE opens the barrier
+# EXIT_OPEN_DELAY_MS later (car driving to the gate) and keeps it open EXIT_OPEN_MS.
+EXIT_OPEN_DELAY_MS = 5000
+EXIT_OPEN_MS = 5000
 
 # ---- Power (issue I-10) -----------------------------------------------------------
 SERVO_GAP_MS = 400            # never start two servo moves closer than this

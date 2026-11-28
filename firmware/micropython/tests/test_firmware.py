@@ -65,6 +65,39 @@ def test_gate_new_car_while_open_keeps_open():
     assert g.position == logic.OPEN
 
 
+def test_gate_opens_for_exit_after_delay_then_closes():
+    # No IR inside the gate: a slot turning FREE means a car is driving out.
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+    g.request_exit(1000)
+    assert g.update(False, True, 5999) == []
+    assert g.update(False, True, 6000) == ["open", "EXIT"]
+    assert g.position == logic.OPEN
+    assert g.update(False, True, 10999) == []
+    assert g.update(False, True, 11000) == ["close"]
+    assert g.position == logic.CLOSED
+
+
+def test_gate_exit_open_even_when_full_and_car_at_ir_closes_after_it_passes():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+    g.request_exit(0)
+    assert g.update(False, False, 5000) == ["open", "EXIT"]   # FULL does not block an exit
+    assert g.update(True, False, 6000) == []                  # exiting car passes the IR
+    assert g.update(False, False, 7000) == []
+    assert g.update(False, False, 9999) == []                 # car gone, exit window still open
+    assert g.update(False, False, 10000) == ["close"]
+
+
+def test_gate_exit_when_already_open_extends_open_time():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+    assert g.update(True, True, 0) == ["open", "OPENED"]      # entering car
+    g.request_exit(100)                                       # another car leaves its slot
+    assert g.update(False, True, 500) == []
+    assert g.update(False, True, 2600) == []                  # entry close delay over, exit pending
+    assert g.update(False, True, 5100) == ["EXIT"]            # already open: no servo move
+    assert g.update(False, True, 10099) == []
+    assert g.update(False, True, 10100) == ["close"]
+
+
 def test_servo_scheduler_spaces_moves_and_releases():
     s = ServoScheduler(gap_ms=400, hold_ms=800)
     s.request("A", 90)

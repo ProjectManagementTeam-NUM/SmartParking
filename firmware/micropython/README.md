@@ -26,6 +26,10 @@ has an HC-SR04 and a green/red LED. Decision D-09/D-14: MicroPython. The Platfor
 - Gate: car at the IR sensor → open if the parking is available, otherwise keep closed and
   report `DENIED` once; close `GATE_CLOSE_DELAY_MS` after the car has gone. A refused car that
   is still waiting gets in as soon as a slot frees.
+- Exit: there is no sensor inside the gate. When a slot goes OCCUPIED → FREE, the barrier
+  opens `EXIT_OPEN_DELAY_MS` later (even if the site is FULL) and stays open `EXIT_OPEN_MS`,
+  longer if a car is at the IR. Exits are not reported to the API (the protocol only has
+  `OPENED`/`DENIED` for entries).
 - Availability: the server's last `availability` message (kept while the socket is down, as
   the protocol says); before the first message, the local slot sensors.
 - Power: servo moves are spaced by `SERVO_GAP_MS` and the PWM is switched off after

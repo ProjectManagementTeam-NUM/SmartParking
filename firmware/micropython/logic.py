@@ -100,18 +100,35 @@ OPEN, CLOSED = "OPEN", "CLOSED"
 
 class Gate:
     """Barrier state machine (firmware/PROTOCOL.md section 3).
-    update() returns the actions to carry out: "open", "close", and the events to
-    report: "OPENED", "DENIED"."""
+    update() returns the actions to carry out: "open", "close", and the events:
+    "OPENED", "DENIED" (reported to the API) and "EXIT" (local only).
 
-    def __init__(self, close_delay_ms):
+    Exit: there is no sensor inside the gate, so a slot turning FREE means a car is
+    driving out. request_exit() opens the barrier exit_delay_ms later, whatever the
+    availability, and keeps it open for exit_open_ms."""
+
+    def __init__(self, close_delay_ms, exit_delay_ms=5000, exit_open_ms=5000):
         self.close_delay_ms = close_delay_ms
+        self.exit_delay_ms, self.exit_open_ms = exit_delay_ms, exit_open_ms
         self.position = CLOSED
         self.car = False
         self.denied = False      # the car now at the gate was refused
         self._clear_since = None
+        self._exit_at = None      # pending exit: open at this time
+        self._exit_until = None   # stay open at least until this time
+
+    def request_exit(self, now):
+        self._exit_at = ticks_add(now, self.exit_delay_ms)
 
     def update(self, car_present, available, now):
         actions = []
+        if self._exit_at is not None and ticks_diff(now, self._exit_at) >= 0:
+            self._exit_at = None
+            self._exit_until = ticks_add(now, self.exit_open_ms)
+            if self.position == CLOSED:
+                self.position = OPEN
+                actions.append("open")
+            actions.append("EXIT")
         if car_present:
             self._clear_since = None
             arrived = not self.car
@@ -127,11 +144,20 @@ class Gate:
             if self.car:
                 self.car, self.denied = False, False
                 self._clear_since = now
-            if self.position == OPEN and self._clear_since is not None and \
-                    ticks_diff(now, self._clear_since) >= self.close_delay_ms:
-                self.position, self._clear_since = CLOSED, None
+            if self.position == OPEN and self._may_close(now):
+                self.position = CLOSED
+                self._clear_since = self._exit_until = None
                 actions.append("close")
         return actions
+
+    def _may_close(self, now):
+        if self._exit_at is not None:          # an exit is about to happen
+            return False
+        if self._exit_until is not None and ticks_diff(now, self._exit_until) < 0:
+            return False
+        if self._clear_since is not None:
+            return ticks_diff(now, self._clear_since) >= self.close_delay_ms
+        return self._exit_until is not None    # opened for an exit, no car seen
 
 
 class ServoScheduler:

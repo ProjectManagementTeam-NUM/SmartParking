@@ -95,7 +95,8 @@ class Site:
         self.angles = angles
         self.display = Display(*cfg["i2c"])
         self.car = Debounce(config.IR_ON_MS, config.IR_OFF_MS)
-        self.gate = Gate(config.GATE_CLOSE_DELAY_MS)
+        self.gate = Gate(config.GATE_CLOSE_DELAY_MS, getattr(config, "EXIT_OPEN_DELAY_MS", 5000),
+                         getattr(config, "EXIT_OPEN_MS", 5000))
         self.slots = []
         self.link = None
 
@@ -150,8 +151,12 @@ class App:
         slot = self.slots[self._next_slot]
         self._next_slot = (self._next_slot + 1) % len(self.slots)
         cm = slot.measure()
+        before = slot.filter.state
         if slot.filter.update(cm):
             log("slot", slot.id, "->", slot.filter.label(), "(%.1f cm)" % cm)
+            if before is True and slot.filter.state is False:   # a car left its slot
+                self.sites[slot.site].gate.request_exit(ticks_ms())
+                log("gate", slot.site, "exit in", getattr(config, "EXIT_OPEN_DELAY_MS", 5000), "ms")
             link = self.sites[slot.site].link
             if link:
                 link.mark_dirty()
@@ -169,7 +174,7 @@ class App:
                     self.servos.request(site.name, site.angles["closed"])
                 else:
                     log("gate", site.name, action)
-                    if site.link:
+                    if site.link and action in ("OPENED", "DENIED"):   # EXIT is local only
                         site.link.gate_event(action)
 
     def step_servos(self, now):
