@@ -15,10 +15,20 @@ const PARKINGS: Prisma.ParkingCreateManyInput[] = [
   { id: "B", name: "Parking B", address: "Peace Avenue, Ulaanbaatar", lat: 47.9135, lng: 106.9156 },
 ];
 
+export interface SeedOptions {
+  /**
+   * Initial state of SIMULATED slots. Default `FREE`. `OCCUPIED` matches the physical model,
+   * where the 9 non-sensor slots hold fixed toy cars, so a site becomes FULL when its live
+   * slots fill up and the gate can deny entry.
+   */
+  simulatedState?: "FREE" | "OCCUPIED";
+}
+
 function slotsFor(
   parkingId: "A" | "B",
   liveCount: number,
   liveDevice: DeviceId,
+  simulatedState: "FREE" | "OCCUPIED",
 ): Prisma.SlotCreateManyInput[] {
   return Array.from({ length: 6 }, (_, index) => {
     const id = `${parkingId}${index + 1}`;
@@ -28,15 +38,19 @@ function slotsFor(
       parkingId,
       label: id,
       source: live ? "LIVE" : "SIMULATED",
-      // Live slots stay UNKNOWN until their ESP32 reports; simulated slots start FREE.
-      state: live ? "UNKNOWN" : "FREE",
+      // Live slots stay UNKNOWN until their ESP32 reports.
+      state: live ? "UNKNOWN" : simulatedState,
       deviceId: live ? liveDevice : "simulator",
     };
   });
 }
 
 /** Resets the database to the demo baseline. Deletes all existing data. */
-export async function seed(prisma: PrismaClient, keys: Record<DeviceId, string>): Promise<void> {
+export async function seed(
+  prisma: PrismaClient,
+  keys: Record<DeviceId, string>,
+  { simulatedState = "FREE" }: SeedOptions = {},
+): Promise<void> {
   await prisma.$transaction([
     prisma.event.deleteMany(),
     prisma.pilotRequest.deleteMany(),
@@ -53,7 +67,10 @@ export async function seed(prisma: PrismaClient, keys: Record<DeviceId, string>)
       ],
     }),
     prisma.slot.createMany({
-      data: [...slotsFor("A", 2, "esp32-a"), ...slotsFor("B", 1, "esp32-b")],
+      data: [
+        ...slotsFor("A", 2, "esp32-a", simulatedState),
+        ...slotsFor("B", 1, "esp32-b", simulatedState),
+      ],
     }),
     prisma.gate.createMany({ data: [{ parkingId: "A" }, { parkingId: "B" }] }),
   ]);

@@ -1,0 +1,70 @@
+# Firmware (MicroPython)
+
+Site controller for the physical model: **one ESP32 runs both sites** — site A (slots A1, A2)
+and site B (slot B1). Each site has an IR gate sensor, a barrier servo and an OLED; each slot
+has an HC-SR04 and a green/red LED. Decision D-09/D-14: MicroPython. The PlatformIO project in
+`../src` is the old skeleton.
+
+| File | Purpose |
+|---|---|
+| `main.py` | Entry point (runs on boot); resets the board on an unexpected crash |
+| `app.py` | Hardware and main loop (slots, gates, servos, network, OLED) |
+| `logic.py` | Hardware-free logic: distance filter, slot debounce, gate state machine, servo scheduler |
+| `net.py` | Wi-Fi, `POST /api/ingest`, WebSocket `/ws/device` (see `../PROTOCOL.md`) |
+| `config_example.py` | Pins, thresholds, servo angles, Wi-Fi/API settings — copy to `config.py` |
+| `ssd1306.py` | OLED driver (MicroPython library) |
+| `tools/calibrate.py` | Live distances + IR view; servo angle test |
+| `tools/mock_api.py` | Desktop stand-in for `apps/api` (no DB) for Wi-Fi testing |
+| `tests/` | Desktop tests (`logic`, WebSocket framing, link against the mock API) |
+
+## Behaviour
+
+- Slot: one HC-SR04 reading per loop (round-robin). Distance < `OCCUPIED_BELOW_CM` = occupied;
+  state changes after `STABLE_READS` consistent readings. Invalid readings (no echo, < 2 cm,
+  > 400 cm — the newer module type returns ~825 cm when nothing echoes) are ignored, never
+  counted as FREE. LEDs: green = free, red = occupied, both off = not known yet.
+- Gate: car at the IR sensor → open if the parking is available, otherwise keep closed and
+  report `DENIED` once; close `GATE_CLOSE_DELAY_MS` after the car has gone. A refused car that
+  is still waiting gets in as soon as a slot frees.
+- Availability: the server's last `availability` message (kept while the socket is down, as
+  the protocol says); before the first message, the local slot sensors.
+- Power: servo moves are spaced by `SERVO_GAP_MS` and the PWM is switched off after
+  `SERVO_HOLD_MS` (two servos starting together caused brownout resets).
+- Backend: the board acts as **two API devices**, `esp32-a` and `esp32-b`, each with its own
+  heartbeat POST (every 4 s and on change, all known slots) and WebSocket. This matches the
+  current seed in `apps/api` without server changes.
+- No `WIFI_SSID` → local mode (OLED shows `LOCAL`). Network down → `OFFLINE`, retries with
+  backoff; the local logic keeps running. A watchdog resets the board if the loop hangs.
+
+## Flash and run
+
+```sh
+pip install esptool mpremote
+esptool --port /dev/ttyUSB0 erase-flash
+esptool --port /dev/ttyUSB0 --baud 460800 write-flash -z 0x1000 ESP32_GENERIC-<version>.bin
+cd firmware/micropython
+cp config_example.py config.py        # edit Wi-Fi, API_HOST (laptop IP), thresholds, angles
+mpremote cp logic.py net.py app.py config_example.py config.py ssd1306.py tools/calibrate.py :
+mpremote cp main.py : + reset           # main.py last: it starts on boot
+mpremote repl                           # log output; Ctrl-C stops the loop
+```
+
+## Calibrate on the model
+
+```sh
+mpremote run tools/calibrate.py                                   # 20 s of distances and IR
+mpremote exec "import calibrate; calibrate.servo('A', 90)"        # try barrier angles
+```
+
+Put the midpoint between the empty and occupied distance of each slot in `OCCUPIED_BELOW_CM`,
+and the closed/open angles of each barrier in `SERVO_ANGLES`.
+
+## Test with the backend
+
+1. Laptop and ESP32 on the same Wi-Fi. Start `apps/api` (repo README) or the mock:
+   `python3 tools/mock_api.py --port 3000` (console: `full A`, `available A 3`).
+2. `config.py`: `WIFI_SSID`, `WIFI_PASSWORD`, `API_HOST` = laptop IP, keys = `apps/api/.env`.
+3. Expected: OLED `ONLINE`, the mock prints an ingest every ~4 s per device; `full A` keeps the
+   site A barrier closed and the board reports `DENIED`.
+
+Desktop tests: `python3 -m pytest firmware/micropython/tests -q`.

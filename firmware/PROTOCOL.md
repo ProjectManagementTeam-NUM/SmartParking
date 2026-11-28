@@ -1,6 +1,8 @@
 # Device ↔ API Protocol
 
 Contract between the ESP32 site controllers (and `tools/simulator`) and `apps/api`.
+The physical model uses one ESP32 for both sites; it speaks this protocol as two devices
+(`esp32-a`, `esp32-b`), each with its own key, heartbeat and WebSocket.
 The Zod schemas in `packages/shared/src/protocol.ts` are the source of truth.
 Every ` ```json <tag> ` block below is checked against them in CI (`protocol-contract.test.ts`).
 
