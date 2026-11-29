@@ -166,6 +166,10 @@ export const demoSocket = {
     socketHandlers.get(event)?.delete(handler);
     return this;
   },
+  /** Room subscriptions: every demo client sees every parking, so nothing to do. */
+  emit() {
+    return this;
+  },
 } as unknown as RealtimeSocket;
 
 // ---- Controls used by the demo panel ----

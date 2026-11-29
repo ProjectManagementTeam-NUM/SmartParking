@@ -73,6 +73,7 @@ function fakeSocket() {
       handlers.get(event)?.delete(handler);
       return this;
     },
+    emit: vi.fn(),
     fire(event: string) {
       handlers.get(event)?.forEach((handler) => handler());
     },
@@ -206,10 +207,11 @@ describe("Driver App: parking list", () => {
 
 describe("Driver App: parking detail", () => {
   it("opens a parking with its slot map, one suggested slot and the gate", async () => {
-    renderApp();
+    const { socket } = renderApp();
     await userEvent.click(await screen.findByRole("article", { name: "Parking A" }));
 
     const detail = await screen.findByRole("region", { name: "Parking A" });
+    expect(socket.emit).toHaveBeenCalledWith("subscribe", { parkingId: "A" });
     expect(within(detail).getByRole("heading", { level: 1 })).toHaveTextContent("Parking A");
     expect(detail).toHaveTextContent("4/6сул байр");
     const grid = within(detail).getByRole("list", { name: "Зогсоолын байрууд" });

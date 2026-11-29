@@ -1,5 +1,5 @@
 import { ApiError } from "@smart-parking/api-client";
-import { useParking, useParkings } from "@smart-parking/api-client/react";
+import { useParking, useParkingRoom, useParkings } from "@smart-parking/api-client/react";
 import { suggestSlot, type Gate, type ParkingSummary, type Slot } from "@smart-parking/shared";
 import { StatusPill } from "@smart-parking/ui";
 import { useState } from "react";
@@ -133,6 +133,7 @@ function GateCard({ gate }: { gate: Gate }) {
 export function ParkingDetail({ id, position }: { id: string; position: Position | null }) {
   const { t } = useTranslation();
   const parking = useParking(id);
+  useParkingRoom(id);
   const parkings = useParkings();
   const connection = useConnection();
   // A slot the driver tapped on the map, and the slot they confirmed. Both reset per parking (App keys by id).
