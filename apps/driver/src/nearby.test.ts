@@ -1,6 +1,6 @@
 import type { ParkingSummary } from "@smart-parking/shared";
 import { describe, expect, it } from "vitest";
-import { distanceKm, pickAlternative, sortByDistance } from "./nearby";
+import { distanceKm, pickAlternative, pickNearestAvailable, sortByDistance } from "./nearby";
 
 function parking(id: string, lat: number, freeCount: number): ParkingSummary {
   return {
@@ -48,5 +48,16 @@ describe("pickAlternative", () => {
 
   it("returns null when everything else is full", () => {
     expect(pickAlternative([parking("A", 47.92, 0), b], "B", null)).toBeNull();
+  });
+});
+
+describe("pickNearestAvailable", () => {
+  it("recommends the nearest site that has a free slot", () => {
+    expect(pickNearestAvailable([a, b, c], nearC)?.id).toBe("C");
+    expect(pickNearestAvailable([a, b, c], null)?.id).toBe("A");
+  });
+
+  it("returns null when every site is full", () => {
+    expect(pickNearestAvailable([b], null)).toBeNull();
   });
 });

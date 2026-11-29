@@ -1,3 +1,5 @@
+import { queryKeys, useRealtimeStatus } from "@smart-parking/api-client/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Position } from "./nearby";
 
@@ -56,4 +58,34 @@ export function useSecondsSince(timestamp: number): number {
     return () => clearInterval(timer);
   }, []);
   return Math.max(0, Math.round((now - timestamp) / 1000));
+}
+
+function subscribeToOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+/** false when the browser itself reports no network (not just a dropped socket). */
+export function useOnline(): boolean {
+  return useSyncExternalStore(subscribeToOnline, () => navigator.onLine);
+}
+
+export type ConnectionState = "live" | "reconnecting" | "offline";
+
+/** offline = the browser has no network; reconnecting = network is up but the realtime socket dropped. */
+export function useConnection(): ConnectionState {
+  const online = useOnline();
+  const realtime = useRealtimeStatus();
+  if (!online) return "offline";
+  return realtime === "connected" ? "live" : "reconnecting";
+}
+
+/** Refetch every parking query now (the list and each opened parking), e.g. from a retry button. */
+export function useRefresh(): () => void {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.parkings });
 }

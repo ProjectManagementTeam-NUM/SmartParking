@@ -16,14 +16,18 @@ export default defineConfig({
         name: "Smart Parking",
         short_name: "Parking",
         description: "Find free parking in real time",
-        theme_color: "#0f766e",
-        background_color: "#ffffff",
+        theme_color: "#f5f7fa",
+        background_color: "#f5f7fa",
         display: "standalone",
         start_url: "/",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
-      // Precache the app shell only. Live data must never come from the service worker.
-      workbox: { navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/] },
+      // Precache the app shell only (incl. fonts and icons, so it works offline).
+      // Live data must never come from the service worker.
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+      },
     }),
   ],
   server: {

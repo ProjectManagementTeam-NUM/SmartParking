@@ -1,4 +1,4 @@
 export { StatusPill } from "./StatusPill";
 export { ParkingCard } from "./ParkingCard";
-export { LanguageToggle } from "./LanguageToggle";
+export { LanguageToggle, type LanguageToggleProps } from "./LanguageToggle";
 export { SlotBadge, type SlotBadgeProps } from "./SlotBadge";
