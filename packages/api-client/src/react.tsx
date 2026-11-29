@@ -1,4 +1,4 @@
-import { SOCKET_EVENTS } from "@smart-parking/shared";
+import { SOCKET_CLIENT_EVENTS, SOCKET_EVENTS } from "@smart-parking/shared";
 import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "./client";
@@ -14,6 +14,7 @@ export type RealtimeStatus = "connected" | "disconnected";
 
 const ApiClientContext = createContext<ApiClient | null>(null);
 const RealtimeStatusContext = createContext<RealtimeStatus>("connected");
+const SocketContext = createContext<RealtimeSocket | null>(null);
 
 export interface ApiProviderProps {
   client: ApiClient;
@@ -32,15 +33,25 @@ export function ApiProvider({ client, queryClient, socket, children }: ApiProvid
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.parkings });
     };
+    // slot.updated only reaches the parking:<id> room (see useParkingRoom). It also covers changes
+    // that leave freeCount alone (e.g. a slot going UNKNOWN), which never send parking.updated.
+    const refreshParking = (slot: unknown) => {
+      const parkingId = (slot as { parkingId?: unknown } | null)?.parkingId;
+      void queryClient.invalidateQueries({
+        queryKey: typeof parkingId === "string" ? queryKeys.parking(parkingId) : queryKeys.parkings,
+      });
+    };
     const up = () => setStatus("connected");
     const down = () => setStatus("disconnected");
     socket.on(SOCKET_EVENTS.parkingUpdated, refresh);
+    socket.on(SOCKET_EVENTS.slotUpdated, refreshParking);
     socket.on("connect", refresh);
     socket.on("connect", up);
     socket.on("disconnect", down);
     socket.on("connect_error", down);
     return () => {
       socket.off(SOCKET_EVENTS.parkingUpdated, refresh);
+      socket.off(SOCKET_EVENTS.slotUpdated, refreshParking);
       socket.off("connect", refresh);
       socket.off("connect", up);
       socket.off("disconnect", down);
@@ -51,7 +62,9 @@ export function ApiProvider({ client, queryClient, socket, children }: ApiProvid
   return (
     <QueryClientProvider client={queryClient}>
       <ApiClientContext.Provider value={client}>
-        <RealtimeStatusContext.Provider value={status}>{children}</RealtimeStatusContext.Provider>
+        <SocketContext.Provider value={socket ?? null}>
+          <RealtimeStatusContext.Provider value={status}>{children}</RealtimeStatusContext.Provider>
+        </SocketContext.Provider>
       </ApiClientContext.Provider>
     </QueryClientProvider>
   );
@@ -87,4 +100,23 @@ export function useParkingDetails(ids: readonly string[]) {
 /** Always "connected" when the provider has no socket (tests, static previews). */
 export function useRealtimeStatus(): RealtimeStatus {
   return useContext(RealtimeStatusContext);
+}
+
+/**
+ * Joins the `parking:<id>` room so slot.updated for that parking arrives (the server sends it only
+ * to the room). Rooms are lost on reconnect, so it joins again on every connect.
+ */
+export function useParkingRoom(parkingId: string | null) {
+  const socket = useContext(SocketContext);
+  useEffect(() => {
+    if (!socket || !parkingId) return;
+    const join = () => {
+      socket.emit(SOCKET_CLIENT_EVENTS.subscribe, { parkingId });
+    };
+    join();
+    socket.on("connect", join);
+    return () => {
+      socket.off("connect", join);
+    };
+  }, [socket, parkingId]);
 }

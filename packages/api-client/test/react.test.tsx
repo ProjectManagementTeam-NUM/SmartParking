@@ -8,6 +8,7 @@ import {
   ApiProvider,
   useParking,
   useParkingDetails,
+  useParkingRoom,
   useParkings,
   useRealtimeStatus,
 } from "../src/react";
@@ -37,6 +38,7 @@ function fakeSocket() {
       handlers.get(event)?.delete(handler);
       return socket;
     },
+    emit: vi.fn(),
     fire(event: string, ...args: unknown[]) {
       handlers.get(event)?.forEach((handler) => handler(...args));
     },
@@ -130,5 +132,34 @@ describe("useRealtimeStatus", () => {
 
     act(() => socket.fire("connect_error"));
     expect(result.current).toBe("disconnected");
+  });
+});
+
+describe("useParkingRoom", () => {
+  it("subscribes to the parking room, and again after a reconnect", () => {
+    const { socket, wrapper } = setup();
+    renderHook(() => useParkingRoom("B"), { wrapper });
+    expect(socket.emit).toHaveBeenCalledWith("subscribe", { parkingId: "B" });
+
+    act(() => socket.fire("connect"));
+    expect(socket.emit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing without a parking", () => {
+    const { socket, wrapper } = setup();
+    renderHook(() => useParkingRoom(null), { wrapper });
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("slot.updated", () => {
+  it("refetches the parking the slot belongs to", async () => {
+    const { client, socket, wrapper } = setup();
+    const { result } = renderHook(() => useParking("B"), { wrapper });
+    await waitFor(() => expect(result.current.data).toEqual(parkingBDetail));
+
+    socket.fire("slot.updated", { id: "B1", parkingId: "B", state: "UNKNOWN" });
+
+    await waitFor(() => expect(client.getParking).toHaveBeenCalledTimes(2));
   });
 });
