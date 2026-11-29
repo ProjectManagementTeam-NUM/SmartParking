@@ -1,10 +1,14 @@
-import { useParkings } from "@smart-parking/api-client/react";
-import { LanguageToggle, ParkingCard } from "@smart-parking/ui";
+import { LanguageToggle } from "@smart-parking/ui";
 import { useTranslation } from "react-i18next";
+import { ConnectionBanner } from "./ConnectionBanner";
+import { useGeolocation, useSelectedParkingId } from "./hooks";
+import { ParkingDetail } from "./ParkingDetail";
+import { ParkingList } from "./ParkingList";
 
 export function App() {
   const { t } = useTranslation();
-  const parkings = useParkings();
+  const selectedId = useSelectedParkingId();
+  const position = useGeolocation();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -12,16 +16,13 @@ export function App() {
         <h1 className="text-lg font-semibold">{t("app.driverTitle")}</h1>
         <LanguageToggle />
       </header>
+      <ConnectionBanner />
       <main className="mx-auto max-w-md space-y-3 p-4">
-        {parkings.isPending && <p className="text-slate-500">{t("common.loading")}</p>}
-        {parkings.isError && (
-          <p role="alert" className="rounded-lg bg-occupied/10 p-3 text-occupied">
-            {t("common.error")}
-          </p>
+        {selectedId ? (
+          <ParkingDetail id={selectedId} position={position} />
+        ) : (
+          <ParkingList position={position} />
         )}
-        {parkings.data?.map((parking) => (
-          <ParkingCard key={parking.id} parking={parking} />
-        ))}
       </main>
     </div>
   );

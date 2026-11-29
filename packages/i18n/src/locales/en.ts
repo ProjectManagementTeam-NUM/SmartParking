@@ -18,10 +18,41 @@ export const en: typeof mn = {
       FULL: "Full",
     },
   },
+  slot: {
+    state: {
+      FREE: "Free",
+      OCCUPIED: "Occupied",
+      UNKNOWN: "Unknown",
+    },
+    suggested: "Park here",
+  },
+  gate: {
+    label: "Entrance gate",
+    position: {
+      OPEN: "Open",
+      CLOSED: "Closed",
+    },
+  },
+  connection: {
+    reconnecting: "Reconnecting…",
+    lastUpdated: "last updated {{seconds}}s ago",
+  },
   language: {
     label: "Language",
     mn: "МН",
     en: "EN",
+  },
+  driver: {
+    live: "Live",
+    back: "All parkings",
+    slots: "Parking slots",
+    distanceM: "{{value}} m",
+    distanceKm: "{{value}} km",
+    notFound: "Parking not found",
+    fullTitle: "{{name}} is full",
+    fullSuggest: "{{name}}: {{free}} free slots",
+    fullSwitch: "Switch to {{name}}",
+    fullNoAlternative: "No other parking has free slots right now",
   },
   dashboard: {
     sites: "Sites",
