@@ -15,10 +15,41 @@ export const mn = {
       FULL: "Дүүрсэн",
     },
   },
+  slot: {
+    state: {
+      FREE: "Сул",
+      OCCUPIED: "Эзэлсэн",
+      UNKNOWN: "Тодорхойгүй",
+    },
+    suggested: "Энд зогс",
+  },
+  gate: {
+    label: "Орох хаалт",
+    position: {
+      OPEN: "Нээлттэй",
+      CLOSED: "Хаалттай",
+    },
+  },
+  connection: {
+    reconnecting: "Дахин холбогдож байна…",
+    lastUpdated: "{{seconds}} секундын өмнө шинэчлэгдсэн",
+  },
   language: {
     label: "Хэл",
     mn: "МН",
     en: "EN",
+  },
+  driver: {
+    live: "Шууд",
+    back: "Бүх зогсоол",
+    slots: "Зогсоолын байрууд",
+    distanceM: "{{value}} м",
+    distanceKm: "{{value}} км",
+    notFound: "Ийм зогсоол олдсонгүй",
+    fullTitle: "{{name}} дүүрсэн байна",
+    fullSuggest: "{{name}}: {{free}} сул байр байна",
+    fullSwitch: "{{name}} руу шилжих",
+    fullNoAlternative: "Одоогоор өөр сул зогсоол алга",
   },
   dashboard: {
     sites: "Зогсоолууд",
