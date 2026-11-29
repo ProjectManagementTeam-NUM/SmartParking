@@ -1,26 +1,55 @@
-import { useParkings, useRealtimeStatus } from "@smart-parking/api-client/react";
 import { useTranslation } from "react-i18next";
-import { useSecondsSince } from "./hooks";
+import { Button } from "./components/Button";
+import { ConnectionIndicator } from "./components/ConnectionIndicator";
+import { useRefresh, useSecondsSince, type ConnectionState } from "./hooks";
 
-function LastUpdated({ at }: { at: number }) {
+function Stale({ at }: { at: number }) {
   const { t } = useTranslation();
-  return <span>{t("connection.lastUpdated", { seconds: useSecondsSince(at) })}</span>;
+  return (
+    <p className="text-body-s text-ink">
+      {t("connection.stale", { seconds: useSecondsSince(at) })}
+    </p>
+  );
 }
 
-/** Tells the driver the numbers may be stale while the realtime socket is down. */
-export function ConnectionBanner() {
+/** Tells the driver the numbers may be stale while the realtime socket is down (ФШ/05). */
+export function ConnectionBanner({
+  state,
+  updatedAt,
+}: {
+  state: Exclude<ConnectionState, "live">;
+  /** When the shown data was last fetched (0 = never). */
+  updatedAt: number;
+}) {
   const { t } = useTranslation();
-  const status = useRealtimeStatus();
-  const { dataUpdatedAt } = useParkings();
+  const refresh = useRefresh();
 
-  if (status === "connected") return null;
   return (
-    <p
+    <div
       role="status"
-      className="flex flex-wrap justify-center gap-x-2 bg-amber-100 px-4 py-2 text-sm text-amber-900"
+      className="flex flex-col items-start gap-2.5 rounded-ds-lg border border-warning bg-warning-bg p-4"
     >
-      <span className="font-semibold">{t("connection.reconnecting")}</span>
-      {dataUpdatedAt > 0 && <LastUpdated at={dataUpdatedAt} />}
-    </p>
+      <ConnectionIndicator state={state} />
+      {updatedAt > 0 && <Stale at={updatedAt} />}
+      <Button variant="secondary" size="md" className="w-full" onClick={refresh}>
+        {t("connection.retryNow")}
+      </Button>
+    </div>
+  );
+}
+
+/** "Live · 2 сек өмнө": shown above the list while the socket is up. */
+export function LiveStatus({ updatedAt }: { updatedAt: number }) {
+  const { t } = useTranslation();
+  const seconds = useSecondsSince(updatedAt);
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <ConnectionIndicator state="live" />
+      {updatedAt > 0 && (
+        <p className="text-body-s whitespace-nowrap text-ink-muted">
+          {t("connection.secondsAgo", { seconds })}
+        </p>
+      )}
+    </div>
   );
 }

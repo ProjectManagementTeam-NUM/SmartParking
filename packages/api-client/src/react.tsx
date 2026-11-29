@@ -1,5 +1,5 @@
 import { SOCKET_EVENTS } from "@smart-parking/shared";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "./client";
 import type { RealtimeSocket } from "./realtime";
@@ -71,6 +71,17 @@ export function useParkings() {
 export function useParking(id: string) {
   const client = useApiClient();
   return useQuery({ queryKey: queryKeys.parking(id), queryFn: () => client.getParking(id) });
+}
+
+/** Several parkings with their slots, e.g. a slot strip per list card. Refetched on parking.updated like the rest. */
+export function useParkingDetails(ids: readonly string[]) {
+  const client = useApiClient();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: queryKeys.parking(id),
+      queryFn: () => client.getParking(id),
+    })),
+  });
 }
 
 /** Always "connected" when the provider has no socket (tests, static previews). */

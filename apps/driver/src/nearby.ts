@@ -24,15 +24,24 @@ export function sortByDistance<T extends Position>(parkings: readonly T[], from:
   return [...parkings].sort((a, b) => distanceKm(from, a) - distanceKm(from, b));
 }
 
+/** The nearest site with a free slot (optionally skipping one), or null when everything is full. */
+export function pickNearestAvailable(
+  parkings: readonly ParkingSummary[],
+  from: Position | null,
+  excludeId: string | null = null,
+): ParkingSummary | null {
+  return (
+    sortByDistance(parkings, from).find(
+      (parking) => parking.id !== excludeId && parking.status === "AVAILABLE",
+    ) ?? null
+  );
+}
+
 /** Where to send a driver whose parking is FULL: the nearest other site with a free slot. */
 export function pickAlternative(
   parkings: readonly ParkingSummary[],
   fullId: string,
   from: Position | null,
 ): ParkingSummary | null {
-  return (
-    sortByDistance(parkings, from).find(
-      (parking) => parking.id !== fullId && parking.status === "AVAILABLE",
-    ) ?? null
-  );
+  return pickNearestAvailable(parkings, from, fullId);
 }

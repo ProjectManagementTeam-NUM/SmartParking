@@ -1,14 +1,33 @@
 import { setLanguage, SUPPORTED_LANGUAGES } from "@smart-parking/i18n";
 import { useTranslation } from "react-i18next";
 
-export function LanguageToggle() {
+export interface LanguageToggleProps {
+  /** "onDark" sits on a coloured header; "subtle" is the light segmented control from the design system. */
+  variant?: "onDark" | "subtle";
+}
+
+const styles = {
+  onDark: {
+    group: "rounded-lg bg-white/15 p-0.5",
+    button: "rounded-md px-2 py-1 text-xs font-semibold",
+    active: "bg-white text-brand",
+    idle: "text-current",
+  },
+  subtle: {
+    group: "gap-0.5 rounded-[10px] bg-subtle p-[3px]",
+    button:
+      "flex h-8 w-10 items-center justify-center rounded-[6px] text-xs leading-4 font-medium tracking-[0.1px]",
+    active:
+      "bg-surface text-ink shadow-[0_2px_6px_0_rgb(11_27_58/0.04),0_1px_2px_0_rgb(11_27_58/0.06)]",
+    idle: "text-ink-muted",
+  },
+};
+
+export function LanguageToggle({ variant = "onDark" }: LanguageToggleProps) {
   const { t, i18n } = useTranslation();
+  const style = styles[variant];
   return (
-    <div
-      role="group"
-      aria-label={t("language.label")}
-      className="inline-flex rounded-lg bg-white/15 p-0.5"
-    >
+    <div role="group" aria-label={t("language.label")} className={`inline-flex ${style.group}`}>
       {SUPPORTED_LANGUAGES.map((lng) => {
         const active = i18n.language === lng;
         return (
@@ -17,7 +36,7 @@ export function LanguageToggle() {
             type="button"
             aria-pressed={active}
             onClick={() => void setLanguage(i18n, lng)}
-            className={`rounded-md px-2 py-1 text-xs font-semibold ${active ? "bg-white text-brand" : "text-current"}`}
+            className={`${style.button} ${active ? style.active : style.idle}`}
           >
             {t(`language.${lng}`)}
           </button>

@@ -4,7 +4,13 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient, RealtimeSocket } from "../src";
-import { ApiProvider, useParking, useParkings, useRealtimeStatus } from "../src/react";
+import {
+  ApiProvider,
+  useParking,
+  useParkingDetails,
+  useParkings,
+  useRealtimeStatus,
+} from "../src/react";
 
 const parkingB: ParkingSummary = {
   id: "B",
@@ -91,6 +97,18 @@ describe("useParking", () => {
     const { result } = renderHook(() => useParking("B"), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual(parkingBDetail));
     expect(client.getParking).toHaveBeenCalledWith("B");
+
+    socket.fire("parking.updated", { id: "B", freeCount: 0, status: "FULL" });
+
+    await waitFor(() => expect(client.getParking).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useParkingDetails", () => {
+  it("loads each parking and refetches them on parking.updated", async () => {
+    const { client, socket, wrapper } = setup();
+    const { result } = renderHook(() => useParkingDetails(["B"]), { wrapper });
+    await waitFor(() => expect(result.current[0]?.data).toEqual(parkingBDetail));
 
     socket.fire("parking.updated", { id: "B", freeCount: 0, status: "FULL" });
 
