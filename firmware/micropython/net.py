@@ -16,9 +16,31 @@ except AttributeError:  # very old MicroPython builds
     urandom = lambda n: bytes(_ur.getrandbits(8) for _ in range(n))  # noqa: E731
 import hashlib
 
-from logic import ticks_add, ticks_diff
+from logic import ticks_add, ticks_diff, ticks_ms
 
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+class ProtocolError(Exception):
+    """The host answered, but not as expected (bad HTTP, failed WS handshake). Unlike
+    OSError (timeout, refused, no route) it does not mean the host is unreachable."""
+
+
+class HostHealth:
+    """Shared by the links to one API host: after a network error nobody tries the
+    host for skip_ms, so a dead host costs one timeout, not one per link per loop."""
+
+    def __init__(self, skip_ms=5000):
+        self.skip_ms, self._until = skip_ms, None
+
+    def usable(self, now):
+        return self._until is None or ticks_diff(now, self._until) >= 0
+
+    def failed(self, now):
+        self._until = ticks_add(now, self.skip_ms)
+
+    def ok(self):
+        self._until = None
 
 
 class Wifi:
@@ -88,17 +110,18 @@ def _read_head(s, limit=4096):
             break
         buf += chunk
         if len(buf) > limit:
-            raise OSError("http: header too long")
+            raise ProtocolError("http: header too long")
     head, _, rest = buf.partition(b"\r\n\r\n")
     line = head.split(b"\r\n", 1)[0]
     parts = line.split(b" ")
     if len(parts) < 2 or not parts[0].startswith(b"HTTP/"):
-        raise OSError("http: bad status line")
+        raise ProtocolError("http: bad status line")
     return int(parts[1]), head, rest
 
 
-def http_post_json(host, port, path, body, headers=None, timeout_s=2):
-    """POST a JSON body. Returns the HTTP status code; raises OSError on network errors."""
+def http_post_json(host, port, path, body, headers=None, timeout_s=1):
+    """POST a JSON body. Returns the HTTP status code; raises OSError on network errors
+    and ProtocolError on a malformed answer."""
     data = json.dumps(body).encode()
     req = "POST %s HTTP/1.1\r\nHost: %s:%d\r\nContent-Type: application/json\r\n" \
           "Content-Length: %d\r\nConnection: close\r\n" % (path, host, port, len(data))
@@ -183,7 +206,7 @@ class WsClient:
     def connected(self):
         return self.sock is not None
 
-    def connect(self, host, port, path, headers=None, timeout_s=3):
+    def connect(self, host, port, path, headers=None, timeout_s=1):
         self.close()
         key = binascii.b2a_base64(urandom(16)).strip()
         req = "GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" \
@@ -195,9 +218,9 @@ class WsClient:
             _send_all(s, req.encode() + b"\r\n")
             status, head, rest = _read_head(s)
             if status != 101:
-                raise OSError("ws: handshake status %d" % status)
+                raise ProtocolError("ws: handshake status %d" % status)
             if ws_accept_key(key) not in head:
-                raise OSError("ws: bad Sec-WebSocket-Accept")
+                raise ProtocolError("ws: bad Sec-WebSocket-Accept")
         except Exception:
             s.close()
             raise
@@ -268,8 +291,10 @@ class DeviceLink:
     HEARTBEAT_MS = 4000       # protocol: at least every 5 s
     WS_PING_MS = 20000
     BACKOFF_MS = (1000, 2000, 5000, 10000, 20000)
+    POST_BACKOFF_MS = (500, 1000, 2000, 4000)   # 404/5xx: the server is up but failing
+    ONLINE_MS = 15000                            # online = an ingest succeeded this recently
 
-    def __init__(self, device_id, key, host, port, firmware_version):
+    def __init__(self, device_id, key, host, port, firmware_version, timeout_s=1, health=None):
         self.device_id, self.key = device_id, key
         self.host, self.port, self.fw = host, port, firmware_version
         self.ws = WsClient()
@@ -282,9 +307,22 @@ class DeviceLink:
         self._ws_next = None
         self._ws_last_ping = None
         self._post_next = None
+        self._post_fail = 0
+        self.last_ok = None
+        self.timeout_s = timeout_s
+        self.health = health or HostHealth()
 
-    def online(self):
-        return self.ws.connected() and self.post_ok
+    def online(self, now=None):
+        """WS up and an ingest succeeded within ONLINE_MS."""
+        now = ticks_ms() if now is None else now
+        return self.ws.connected() and self.last_ok is not None and \
+            ticks_diff(now, self.last_ok) < self.ONLINE_MS
+
+    def drop(self):
+        """Wi-Fi is gone: forget the connection (OLED shows OFFLINE; the cached
+        availability is kept, PROTOCOL.md 3.4). Cheap to call every loop."""
+        self.ws.close()
+        self.post_ok, self.last_ok, self._ws_next = False, None, None
 
     def mark_dirty(self):
         self._dirty = True
@@ -292,12 +330,16 @@ class DeviceLink:
     def gate_event(self, event):
         self._gate_events.append(event)
 
-    def tick(self, now, slots):
-        """slots: list of {"id", "state"} with known states only."""
-        self._tick_ws(now)
-        self._tick_post(now, slots)
+    def tick(self, now, slots, budget=2):
+        """slots: list of {"id", "state"} with known states only. Polls the WebSocket
+        (never blocks), then makes at most `budget` blocking calls (WS connect, POST),
+        each bounded by timeout_s. Returns how many it made."""
+        used = 1 if self._tick_ws(now, budget > 0) else 0
+        if used < budget and self._tick_post(now, slots):
+            used += 1
+        return used
 
-    def _tick_ws(self, now):
+    def _tick_ws(self, now, may_block):
         if self.ws.connected():
             try:
                 for text in self.ws.poll():
@@ -305,23 +347,29 @@ class DeviceLink:
                 if self._ws_last_ping is None or ticks_diff(now, self._ws_last_ping) >= self.WS_PING_MS:
                     self._ws_last_ping = now
                     self.ws.ping()
-                return
+                return False
             except OSError as e:
                 print(self.device_id, "ws lost:", e)
                 self.ws.close()
                 self._ws_next = now
+        if not may_block or not self.health.usable(now):
+            return False
         if self._ws_next is not None and ticks_diff(now, self._ws_next) < 0:
-            return
+            return False
         try:
             self.ws.connect(self.host, self.port, "/ws/device?deviceId=" + self.device_id,
-                            {"X-Device-Key": self.key})
+                            {"X-Device-Key": self.key}, timeout_s=self.timeout_s)
             print(self.device_id, "ws connected")
             self._ws_fail, self._ws_last_ping = 0, now
+            self.health.ok()
         except Exception as e:
+            if not isinstance(e, ProtocolError):
+                self.health.failed(now)
             delay = self.BACKOFF_MS[min(self._ws_fail, len(self.BACKOFF_MS) - 1)]
             self._ws_fail += 1
             self._ws_next = ticks_add(now, delay)
             print(self.device_id, "ws connect failed:", e, "retry in", delay, "ms")
+        return True
 
     def _on_message(self, text):
         try:
@@ -333,10 +381,12 @@ class DeviceLink:
             print(self.device_id, "availability", msg.get("parkingId"), msg.get("status"), msg.get("freeCount"))
 
     def _tick_post(self, now, slots):
+        """Returns True when it made a POST (a blocking call)."""
         due = self._dirty or self._gate_events or self._last_post is None or \
             ticks_diff(now, self._last_post) >= self.HEARTBEAT_MS
-        if not due or (self._post_next is not None and ticks_diff(now, self._post_next) < 0):
-            return
+        if not due or not self.health.usable(now) or \
+                (self._post_next is not None and ticks_diff(now, self._post_next) < 0):
+            return False
         body = {"deviceId": self.device_id, "firmwareVersion": self.fw}
         if slots:
             body["slots"] = slots
@@ -344,20 +394,38 @@ class DeviceLink:
             body["gate"] = {"event": self._gate_events[0]}
         try:
             status = http_post_json(self.host, self.port, "/api/ingest", body,
-                                    {"X-Device-Key": self.key}, timeout_s=2)
+                                    {"X-Device-Key": self.key}, timeout_s=self.timeout_s)
         except Exception as e:
-            self.post_ok = False
-            self._post_next = ticks_add(now, 5000)
             print(self.device_id, "ingest failed:", e)
-            return
-        self._last_post, self._post_next = now, None
+            if not isinstance(e, ProtocolError):
+                self.health.failed(now)
+            status = None
+        self._after_post(now, status)
+        return True
+
+    def _after_post(self, now, status):
+        """Every ingest result goes through here. status None = no HTTP answer."""
         self.post_ok = status == 204
-        if status == 204 or status in (400, 403):
-            # 400/403 will not succeed on retry: drop instead of resending forever
+        if status is not None:
+            self._last_post = now
+        if status in (204, 400, 403):
+            # sent, or (400/403) will never succeed on retry: drop instead of resending forever
             self._dirty = False
             if self._gate_events:
                 self._gate_events.pop(0)
-        if status != 204:
-            print(self.device_id, "ingest HTTP", status)
-            if status == 401:
-                self._post_next = ticks_add(now, 20000)   # wrong key: do not hammer the server
+            self._post_fail, self._post_next = 0, None
+            if status == 204:
+                self.last_ok = now
+                self.health.ok()
+            else:
+                print(self.device_id, "ingest HTTP", status, "- dropped")
+            return
+        self._post_fail += 1
+        if status is None:
+            delay = 5000
+        elif status == 401:
+            delay = 20000                     # wrong key: do not hammer the server
+        else:                                 # 404/5xx: 0.5 s, 1 s, 2 s, then every 4 s
+            delay = self.POST_BACKOFF_MS[min(self._post_fail, len(self.POST_BACKOFF_MS)) - 1]
+        self._post_next = ticks_add(now, delay)
+        print(self.device_id, "ingest", status or "failed", "- retry in", delay, "ms")

@@ -21,6 +21,8 @@ class MockApi:
     def __init__(self, host="0.0.0.0", port=0, verbose=True):
         self.verbose = verbose
         self.ingests = []                       # (device_id, body) for tests
+        self.requests = 0                       # every POST /api/ingest, answered or not
+        self.force_status = None                # tests: answer every ingest with this status
         self.availability = {"A": ("AVAILABLE", 4), "B": ("AVAILABLE", 5)}
         self._ws = []                           # (conn, parking)
         self._lock = threading.Lock()
@@ -71,6 +73,11 @@ class MockApi:
             conn.close()
 
     def _ingest(self, conn, hdr, raw):
+        self.requests += 1
+        if self.force_status:
+            conn.sendall(b"HTTP/1.1 %d Forced\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                         % self.force_status)
+            return
         try:
             body = json.loads(raw)
         except ValueError:

@@ -8,6 +8,7 @@ WIFI_SSID = ""
 WIFI_PASSWORD = ""
 API_HOST = "192.168.1.100"   # laptop running apps/api (same Wi-Fi), not "localhost"
 API_PORT = 3000
+NET_TIMEOUT_S = 1             # per socket step; one network call blocks the loop at most ~this
 # Device id -> key. Must match DEVICE_KEY_ESP32_A / _B in apps/api/.env (dev values below
 # are the ones from apps/api/.env.example).
 DEVICE_KEYS = {"esp32-a": "dev-esp32-a", "esp32-b": "dev-esp32-b"}
@@ -35,10 +36,11 @@ IR_ACTIVE_LOW = True          # IR module output LOW = object detected
 IR_ON_MS = 150                # car must be seen this long at the gate
 IR_OFF_MS = 400               # and gone this long before it counts as passed
 GATE_CLOSE_DELAY_MS = 2000    # barrier closes this long after the car has passed
-# Exit: no sensor inside the gate, so a slot turning OCCUPIED -> FREE opens the barrier
-# EXIT_OPEN_DELAY_MS later (car driving to the gate) and keeps it open EXIT_OPEN_MS.
+# Exit: no sensor inside the gate, so a slot turning OCCUPIED -> FREE counts one exiting car.
+# The barrier opens EXIT_OPEN_DELAY_MS later and stays open until the exiting car has passed
+# the IR (+ GATE_CLOSE_DELAY_MS), or at most EXIT_MAX_OPEN_MS if no car comes.
 EXIT_OPEN_DELAY_MS = 5000
-EXIT_OPEN_MS = 5000
+EXIT_MAX_OPEN_MS = 30000
 
 # ---- Power (issue I-10) -----------------------------------------------------------
 SERVO_GAP_MS = 400            # never start two servo moves closer than this

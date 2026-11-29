@@ -103,37 +103,56 @@ class Gate:
     update() returns the actions to carry out: "open", "close", and the events:
     "OPENED", "DENIED" (reported to the API) and "EXIT" (local only).
 
-    Exit: there is no sensor inside the gate, so a slot turning FREE means a car is
-    driving out. request_exit() opens the barrier exit_delay_ms later, whatever the
-    availability, and keeps it open for exit_open_ms."""
+    Exit (no sensor inside the gate): a slot turning FREE means a car is driving out,
+    so request_exit() adds one exit credit. exit_delay_ms later the barrier opens,
+    whatever the availability. A car reaching the IR while credits are left is an
+    exiting car: the barrier opens at once if still closed, no OPENED/DENIED is
+    reported, and one credit is used when it has passed. The barrier closes
+    close_delay_ms after the last exiting car passed, or exit_max_ms after it opened
+    for an exit if no car came (fallback)."""
 
-    def __init__(self, close_delay_ms, exit_delay_ms=5000, exit_open_ms=5000):
+    def __init__(self, close_delay_ms, exit_delay_ms=5000, exit_max_ms=30000):
         self.close_delay_ms = close_delay_ms
-        self.exit_delay_ms, self.exit_open_ms = exit_delay_ms, exit_open_ms
+        self.exit_delay_ms, self.exit_max_ms = exit_delay_ms, exit_max_ms
         self.position = CLOSED
         self.car = False
-        self.denied = False      # the car now at the gate was refused
+        self.denied = False       # the car now at the gate was refused
+        self.exits = 0            # exit credits: cars that left a slot and are not out yet
+        self._exiting = False     # the car now at the IR is an exiting car
         self._clear_since = None
-        self._exit_at = None      # pending exit: open at this time
-        self._exit_until = None   # stay open at least until this time
+        self._exit_at = None      # open for the first pending exit at this time
+        self._exit_until = None   # open for exits: fallback close at this time
 
     def request_exit(self, now):
-        self._exit_at = ticks_add(now, self.exit_delay_ms)
+        self.exits += 1
+        if self._exit_until is not None:          # already open for exits: wait longer
+            until = ticks_add(now, self.exit_delay_ms + self.exit_max_ms)
+            if ticks_diff(until, self._exit_until) > 0:
+                self._exit_until = until
+        elif self._exit_at is None:               # keep the earlier time: first car must not wait
+            self._exit_at = ticks_add(now, self.exit_delay_ms)
+
+    def _open_for_exit(self, now, actions):
+        self._exit_at = None
+        self._exit_until = ticks_add(now, self.exit_max_ms)
+        if self.position == CLOSED:
+            self.position = OPEN
+            actions.append("open")
+        actions.append("EXIT")
 
     def update(self, car_present, available, now):
         actions = []
         if self._exit_at is not None and ticks_diff(now, self._exit_at) >= 0:
-            self._exit_at = None
-            self._exit_until = ticks_add(now, self.exit_open_ms)
-            if self.position == CLOSED:
-                self.position = OPEN
-                actions.append("open")
-            actions.append("EXIT")
+            self._open_for_exit(now, actions)
         if car_present:
             self._clear_since = None
             arrived = not self.car
             self.car = True
-            if self.position == CLOSED:
+            if arrived and self.exits > 0:
+                self._exiting = True
+                if self._exit_until is None:      # early: before the exit timer fired
+                    self._open_for_exit(now, actions)
+            elif self.position == CLOSED and not self._exiting:
                 if available:
                     self.position, self.denied = OPEN, False
                     actions += ["open", "OPENED"]
@@ -142,22 +161,29 @@ class Gate:
                     actions.append("DENIED")
         else:
             if self.car:
+                if self._exiting:
+                    self._exiting = False
+                    self.exits = max(0, self.exits - 1)
+                    if self.exits == 0:
+                        self._exit_until = None   # all out: normal close delay
                 self.car, self.denied = False, False
                 self._clear_since = now
             if self.position == OPEN and self._may_close(now):
                 self.position = CLOSED
+                if self._exit_until is not None:  # fallback: forget exits that never came
+                    self.exits = 0
                 self._clear_since = self._exit_until = None
                 actions.append("close")
         return actions
 
     def _may_close(self, now):
-        if self._exit_at is not None:          # an exit is about to happen
+        if self._exit_at is not None:             # an exit is about to happen
             return False
-        if self._exit_until is not None and ticks_diff(now, self._exit_until) < 0:
-            return False
+        if self._exit_until is not None:          # waiting for exiting cars
+            return ticks_diff(now, self._exit_until) >= 0
         if self._clear_since is not None:
             return ticks_diff(now, self._clear_since) >= self.close_delay_ms
-        return self._exit_until is not None    # opened for an exit, no car seen
+        return False
 
 
 class ServoScheduler:

@@ -96,7 +96,7 @@ class Site:
         self.display = Display(*cfg["i2c"])
         self.car = Debounce(config.IR_ON_MS, config.IR_OFF_MS)
         self.gate = Gate(config.GATE_CLOSE_DELAY_MS, getattr(config, "EXIT_OPEN_DELAY_MS", 5000),
-                         getattr(config, "EXIT_OPEN_MS", 5000))
+                         getattr(config, "EXIT_MAX_OPEN_MS", 30000))
         self.slots = []
         self.link = None
 
@@ -127,6 +127,7 @@ class App:
             self.sites[site].slots.append(slot)
         self.servos = ServoScheduler(config.SERVO_GAP_MS, config.SERVO_HOLD_MS)
         self._next_slot = 0
+        self._next_link = 0
         self.wifi = None
         self.wdt = None
         self._setup_net()
@@ -140,11 +141,14 @@ class App:
             return
         import net
         self.wifi = net.Wifi(config.WIFI_SSID, config.WIFI_PASSWORD)
+        health = net.HostHealth()       # both links talk to the same host
         for site in self.sites.values():
             key = config.DEVICE_KEYS.get(site.device)
             if key:
                 site.link = net.DeviceLink(site.device, key, config.API_HOST, config.API_PORT,
-                                           config.FIRMWARE_VERSION)
+                                           config.FIRMWARE_VERSION,
+                                           timeout_s=getattr(config, "NET_TIMEOUT_S", 1),
+                                           health=health)
 
     # -- one step of each part; every part is isolated so one failure does not stop the rest
     def step_slots(self):
@@ -189,19 +193,25 @@ class App:
     def step_net(self, now):
         if self.wifi is None:
             return
+        links = [s for s in self.sites.values() if s.link]
         if not self.wifi.ensure(now):
+            for site in links:
+                site.link.drop()      # OLED shows OFFLINE; WS reconnects once Wi-Fi is back
             return
-        for site in self.sites.values():
-            if site.link is None:
-                continue
+        # Every link polls its WebSocket (never blocks), but at most one blocking call
+        # (WS connect or POST, <= NET_TIMEOUT_S each) per loop: gates stay responsive.
+        budget = 1
+        for i in range(len(links)):
+            site = links[(self._next_link + i) % len(links)]
             known = [{"id": s.id, "state": s.filter.label()} for s in site.slots if s.filter.state is not None]
-            site.link.tick(now, known)
+            budget -= site.link.tick(now, known, budget)
+        self._next_link = (self._next_link + 1) % max(1, len(links))
 
-    def step_display(self):
+    def step_display(self, now):
         for site in self.sites.values():
             if self.wifi is None:
                 net_label = "LOCAL"
-            elif site.link and site.link.online():
+            elif site.link and site.link.online(now):
                 net_label = "ONLINE"
             else:
                 net_label = "OFFLINE"
@@ -227,7 +237,7 @@ class App:
             self.wdt = WDT(timeout=config.WATCHDOG_MS)
         steps = (("slots", lambda now: self.step_slots()), ("gates", self.step_gates),
                  ("servos", self.step_servos), ("net", self.step_net),
-                 ("display", lambda now: self.step_display()))
+                 ("display", self.step_display))
         errors = {}
         while True:
             started = ticks_ms()

@@ -26,10 +26,15 @@ has an HC-SR04 and a green/red LED. Decision D-09/D-14: MicroPython. The Platfor
 - Gate: car at the IR sensor → open if the parking is available, otherwise keep closed and
   report `DENIED` once; close `GATE_CLOSE_DELAY_MS` after the car has gone. A refused car that
   is still waiting gets in as soon as a slot frees.
-- Exit: there is no sensor inside the gate. When a slot goes OCCUPIED → FREE, the barrier
-  opens `EXIT_OPEN_DELAY_MS` later (even if the site is FULL) and stays open `EXIT_OPEN_MS`,
-  longer if a car is at the IR. Exits are not reported to the API (the protocol only has
-  `OPENED`/`DENIED` for entries).
+- Exit: there is no sensor inside the gate. When a slot goes OCCUPIED → FREE, one exiting
+  car is expected: the barrier opens `EXIT_OPEN_DELAY_MS` later (even if the site is FULL),
+  or at once if the car reaches the IR earlier, and closes `GATE_CLOSE_DELAY_MS` after it has
+  passed (at most `EXIT_MAX_OPEN_MS` if no car comes). The IR cannot tell direction, so a car
+  arriving while an exit is expected counts as that exit. Exits are not reported to the API
+  (the protocol only has `OPENED`/`DENIED` for entries).
+- Network: socket steps time out after `NET_TIMEOUT_S`; after a network error the API host
+  is skipped for 5 s; at most one blocking network call per loop; 404/5xx answers back off
+  0.5 s → 4 s; the OLED shows ONLINE only if an ingest succeeded within the last 15 s.
 - Availability: the server's last `availability` message (kept while the socket is down, as
   the protocol says); before the first message, the local slot sensors.
 - Power: servo moves are spaced by `SERVO_GAP_MS` and the PWM is switched off after
@@ -71,4 +76,5 @@ and the closed/open angles of each barrier in `SERVO_ANGLES`.
 3. Expected: OLED `ONLINE`, the mock prints an ingest every ~4 s per device; `full A` keeps the
    site A barrier closed and the board reports `DENIED`.
 
-Desktop tests: `python3 -m pytest firmware/micropython/tests -q`.
+Desktop tests: `python3 -m pytest firmware/micropython/tests -q`, or without pytest
+`python3 firmware/micropython/tests/test_firmware.py`. CI runs both (job `firmware`).

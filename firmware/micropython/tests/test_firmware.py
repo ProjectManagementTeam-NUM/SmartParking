@@ -1,5 +1,7 @@
-"""Desktop tests: python3 -m pytest firmware/micropython/tests -q"""
+"""Desktop tests. Either:  python3 -m pytest firmware/micropython/tests -q
+or, without pytest:        python3 firmware/micropython/tests/test_firmware.py"""
 import os
+import socket
 import sys
 import time
 
@@ -65,37 +67,77 @@ def test_gate_new_car_while_open_keeps_open():
     assert g.position == logic.OPEN
 
 
-def test_gate_opens_for_exit_after_delay_then_closes():
+def test_gate_exit_opens_after_delay_and_falls_back_to_close():
     # No IR inside the gate: a slot turning FREE means a car is driving out.
-    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
     g.request_exit(1000)
     assert g.update(False, True, 5999) == []
     assert g.update(False, True, 6000) == ["open", "EXIT"]
-    assert g.position == logic.OPEN
-    assert g.update(False, True, 10999) == []
-    assert g.update(False, True, 11000) == ["close"]
-    assert g.position == logic.CLOSED
+    assert g.update(False, True, 35999) == []                 # no car came yet: stay open
+    assert g.update(False, True, 36000) == ["close"]          # fallback
+    assert g.position == logic.CLOSED and g.exits == 0
 
 
-def test_gate_exit_open_even_when_full_and_car_at_ir_closes_after_it_passes():
-    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+def test_gate_exit_open_even_when_full_and_closes_after_exiting_car_passed():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
     g.request_exit(0)
     assert g.update(False, False, 5000) == ["open", "EXIT"]   # FULL does not block an exit
-    assert g.update(True, False, 6000) == []                  # exiting car passes the IR
-    assert g.update(False, False, 7000) == []
-    assert g.update(False, False, 9999) == []                 # car gone, exit window still open
-    assert g.update(False, False, 10000) == ["close"]
+    assert g.update(True, False, 6000) == []                  # exiting car at the IR: no DENIED
+    assert g.update(False, False, 7000) == []                 # passed: credit used
+    assert g.update(False, False, 8999) == []
+    assert g.update(False, False, 9000) == ["close"]
 
 
-def test_gate_exit_when_already_open_extends_open_time():
-    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_open_ms=5000)
+def test_gate_exit_when_already_open_for_entry():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
     assert g.update(True, True, 0) == ["open", "OPENED"]      # entering car
     g.request_exit(100)                                       # another car leaves its slot
     assert g.update(False, True, 500) == []
     assert g.update(False, True, 2600) == []                  # entry close delay over, exit pending
     assert g.update(False, True, 5100) == ["EXIT"]            # already open: no servo move
-    assert g.update(False, True, 10099) == []
-    assert g.update(False, True, 10100) == ["close"]
+    assert g.update(True, True, 6000) == []                   # exiting car: no OPENED
+    assert g.update(False, True, 7000) == []
+    assert g.update(False, True, 9000) == ["close"]
+
+
+def test_gate_slow_exiting_car_is_not_shut_in():
+    # Review #29 item 4: a car slower than the old fixed 10 s window got shut in.
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    assert g.update(False, True, 5000) == ["open", "EXIT"]
+    assert g.update(False, True, 14000) == []                 # old code closed at 10000
+    assert g.update(True, True, 20000) == []                  # reaches the gate after 20 s
+    assert g.update(False, True, 21000) == []
+    assert g.update(False, True, 23000) == ["close"]
+
+
+def test_gate_early_exiting_car_opens_at_once_without_entry_event():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    assert g.update(True, True, 1000) == ["open", "EXIT"]     # before the 5 s timer; no OPENED
+    assert g.update(False, True, 1500) == []
+    assert g.update(False, True, 3500) == ["close"]
+    assert g.update(False, True, 5000) == []                  # timer used up: no second open
+
+
+def test_gate_early_exiting_car_when_full_is_not_denied():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    assert g.update(True, False, 1000) == ["open", "EXIT"]    # no DENIED for an exiting car
+
+
+def test_gate_two_exits_first_car_not_delayed_and_gate_waits_for_both():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    g.request_exit(3000)                                      # second car leaves 3 s later
+    assert g.update(False, True, 5000) == ["open", "EXIT"]    # old code: pushed back to 8000
+    assert g.update(True, True, 6000) == []                   # first car
+    assert g.update(False, True, 7000) == []
+    assert g.update(False, True, 9500) == [] and g.position == logic.OPEN   # one still to come
+    assert g.update(True, True, 10000) == []                  # second car
+    assert g.update(False, True, 11000) == []
+    assert g.update(False, True, 13000) == ["close"]
+    assert g.exits == 0
 
 
 def test_servo_scheduler_spaces_moves_and_releases():
@@ -198,3 +240,70 @@ def test_post_rejects_slot_of_other_site():
         assert status == 403
     finally:
         api.close()
+
+
+def test_ingest_server_error_backs_off_instead_of_hammering():
+    # Review #29 item 1: a 500 made the board POST every loop (~10/s).
+    api = MockApi(host="127.0.0.1", verbose=False)
+    try:
+        api.force_status = 500
+        link = net.DeviceLink("esp32-a", "dev-esp32-a", "127.0.0.1", api.port, "test")
+        slots = [{"id": "A1", "state": "FREE"}]
+        for t in range(0, 12000, 100):                # 12 s of 100 ms loops
+            link.tick(t, slots)
+        assert api.requests == 6                      # t = 0, 0.5, 1.5, 3.5, 7.5, 11.5 s
+        assert not link.post_ok
+        api.force_status = None
+        link.tick(15500, slots)                       # the next retry succeeds
+        assert api.requests == 7 and link.post_ok
+    finally:
+        api.close()
+
+
+def test_unresponsive_host_blocks_at_most_timeout_and_is_skipped():
+    # Review #29 item 2: laptop asleep / wrong IP froze gates and servos for up to 10 s.
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)                                     # accepts in the backlog, never answers
+    port = srv.getsockname()[1]
+    try:
+        health = net.HostHealth(skip_ms=5000)
+        a = net.DeviceLink("esp32-a", "k", "127.0.0.1", port, "t", timeout_s=0.3, health=health)
+        b = net.DeviceLink("esp32-b", "k", "127.0.0.1", port, "t", timeout_s=0.3, health=health)
+        t0 = time.time()
+        assert a.tick(0, [], budget=1) == 1           # one blocking call, bounded by the timeout
+        assert time.time() - t0 < 1.0
+        t0 = time.time()
+        assert b.tick(100, [], budget=1) == 0         # host is skipped for 5 s: no call at all
+        assert time.time() - t0 < 0.1
+        assert a.tick(5000, [], budget=1) == 1        # tried again after the skip
+    finally:
+        srv.close()
+
+
+def test_online_needs_recent_ingest_and_wifi_drop_clears_it():
+    # Review #29 item 3: OLED kept "ONLINE" after Wi-Fi was gone.
+    api = MockApi(host="127.0.0.1", verbose=False)
+    try:
+        link = net.DeviceLink("esp32-a", "dev-esp32-a", "127.0.0.1", api.port, "test")
+        link.tick(0, [{"id": "A1", "state": "FREE"}])
+        assert link.online(0) and link.online(14999)
+        assert not link.online(15000)                 # no successful POST for 15 s
+        link.drop()                                   # Wi-Fi lost
+        assert not link.online(1) and not link.ws.connected()
+    finally:
+        api.close()
+
+
+if __name__ == "__main__":      # no pytest needed (review #29 item 5)
+    _tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    _failed = 0
+    for _name, _fn in _tests:
+        try:
+            _fn()
+            print("ok  ", _name)
+        except Exception as e:  # AssertionError included
+            _failed += 1
+            print("FAIL", _name, repr(e))
+    print("%d passed, %d failed" % (len(_tests) - _failed, _failed))
+    sys.exit(1 if _failed else 0)
