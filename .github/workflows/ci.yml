@@ -34,3 +34,15 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest firmware/micropython/tests -q
+      - run: python firmware/micropython/tests/test_firmware.py
+      - run: python firmware/micropython/tests/test_app.py
