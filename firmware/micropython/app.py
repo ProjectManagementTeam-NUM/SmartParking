@@ -6,7 +6,7 @@ import framebuf
 from machine import I2C, PWM, Pin, time_pulse_us
 
 import logic
-from logic import Debounce, Gate, ServoScheduler, SlotFilter, ticks_diff, ticks_ms
+from logic import Debounce, Gate, ServoScheduler, SlotFilter, StuckGuard, ticks_diff, ticks_ms
 
 try:
     import config
@@ -27,7 +27,8 @@ class UltrasonicSlot:
         self.echo = Pin(echo, Pin.IN)
         self.green = Pin(green, Pin.OUT, value=0)
         self.red = Pin(red, Pin.OUT, value=0)
-        self.filter = SlotFilter(threshold, config.STABLE_READS)
+        self.filter = SlotFilter(threshold, config.STABLE_READS,
+                                 getattr(config, "SENSOR_FAULT_READS", 30))
 
     def measure(self):
         self.trig.value(0)
@@ -95,6 +96,7 @@ class Site:
         self.angles = angles
         self.display = Display(*cfg["i2c"])
         self.car = Debounce(config.IR_ON_MS, config.IR_OFF_MS)
+        self.ir_guard = StuckGuard(getattr(config, "IR_STUCK_MS", 60000))
         self.gate = Gate(config.GATE_CLOSE_DELAY_MS, getattr(config, "EXIT_OPEN_DELAY_MS", 5000),
                          getattr(config, "EXIT_MAX_OPEN_MS", 30000))
         self.slots = []
@@ -151,16 +153,20 @@ class App:
                                            health=health)
 
     # -- one step of each part; every part is isolated so one failure does not stop the rest
-    def step_slots(self):
+    def step_slots(self, now):
         slot = self.slots[self._next_slot]
         self._next_slot = (self._next_slot + 1) % len(self.slots)
         cm = slot.measure()
         before = slot.filter.state
         if slot.filter.update(cm):
-            log("slot", slot.id, "->", slot.filter.label(), "(%.1f cm)" % cm)
-            if before is True and slot.filter.state is False:   # a car left its slot
-                self.sites[slot.site].gate.request_exit(ticks_ms())
+            log("slot", slot.id, "->", slot.filter.label(),
+                "(%.1f cm)" % cm if cm is not None else "(sensor gives no reading)")
+            gate = self.sites[slot.site].gate
+            if before is True and slot.filter.state is False:     # a car left its slot
+                gate.request_exit(now)
                 log("gate", slot.site, "exit in", getattr(config, "EXIT_OPEN_DELAY_MS", 5000), "ms")
+            elif before is False and slot.filter.state is True:   # a car parked
+                gate.slot_taken(now)
             link = self.sites[slot.site].link
             if link:
                 link.mark_dirty()
@@ -168,7 +174,10 @@ class App:
 
     def step_gates(self, now):
         for site in self.sites.values():
-            car = site.car.update(site.ir_raw(), now)
+            stuck = site.ir_guard.stuck
+            car = site.ir_guard.update(site.car.update(site.ir_raw(), now), now)
+            if site.ir_guard.stuck != stuck:
+                log("IR", site.name, "stuck: ignored" if site.ir_guard.stuck else "works again")
             remote = site.link.availability if site.link else None
             available = logic.gate_available(site.free_local(), remote)
             for action in site.gate.update(car, available, now):
@@ -223,7 +232,7 @@ class App:
             headline = "FULL" if free == 0 else "%d free" % free
             slots = " ".join("%s:%s" % (s.id, {None: "?", True: "X", False: "o"}[s.filter.state])
                              for s in site.slots)
-            gate = "GATE " + site.gate.position
+            gate = "IR FAULT" if site.ir_guard.stuck else "GATE " + site.gate.position
             site.display.render("SITE " + site.name, net_label, headline, slots, gate)
 
     def run(self):
@@ -235,7 +244,7 @@ class App:
         if config.WATCHDOG_MS:
             from machine import WDT
             self.wdt = WDT(timeout=config.WATCHDOG_MS)
-        steps = (("slots", lambda now: self.step_slots()), ("gates", self.step_gates),
+        steps = (("slots", self.step_slots), ("gates", self.step_gates),
                  ("servos", self.step_servos), ("net", self.step_net),
                  ("display", self.step_display))
         errors = {}

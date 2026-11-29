@@ -41,21 +41,29 @@ def median(values):
 
 class SlotFilter:
     """Occupied when the distance is below threshold_cm. The state changes only after
-    `stable` consistent valid readings; invalid readings (None) are ignored.
-    state: None = not known yet, True = OCCUPIED, False = FREE."""
+    `stable` consistent valid readings. Invalid readings (None) are ignored, but
+    `max_invalid` of them in a row (sensor unplugged) make the state unknown again.
+    state: None = not known, True = OCCUPIED, False = FREE."""
 
-    def __init__(self, threshold_cm, stable=3):
+    def __init__(self, threshold_cm, stable=3, max_invalid=30):
         self.threshold = threshold_cm
         self.stable = stable
+        self.max_invalid = max_invalid
         self.state = None
         self.last_cm = None
         self._candidate = None
         self._count = 0
+        self._invalid = 0
 
     def update(self, cm):
         """Feed one reading. Returns True when the state changed."""
         if cm is None:
+            self._invalid += 1
+            if self.max_invalid and self._invalid == self.max_invalid and self.state is not None:
+                self.state, self._candidate, self._count = None, None, 0
+                return True
             return False
+        self._invalid = 0
         self.last_cm = cm
         occupied = cm < self.threshold
         if occupied == self.state:
@@ -95,6 +103,24 @@ class Debounce:
         return self.value
 
 
+class StuckGuard:
+    """An input that has read True for longer than limit_ms is treated as False (a
+    jammed or badly mounted sensor) until it reads False again. limit_ms 0 = off."""
+
+    def __init__(self, limit_ms):
+        self.limit_ms, self.stuck, self._since = limit_ms, False, None
+
+    def update(self, value, now):
+        if not value:
+            self._since, self.stuck = None, False
+            return False
+        if self._since is None:
+            self._since = now
+        if self.limit_ms and ticks_diff(now, self._since) >= self.limit_ms:
+            self.stuck = True
+        return not self.stuck
+
+
 OPEN, CLOSED = "OPEN", "CLOSED"
 
 
@@ -109,7 +135,11 @@ class Gate:
     exiting car: the barrier opens at once if still closed, no OPENED/DENIED is
     reported, and one credit is used when it has passed. The barrier closes
     close_delay_ms after the last exiting car passed, or exit_max_ms after it opened
-    for an exit if no car came (fallback)."""
+    for an exit if no car came (fallback).
+
+    slot_taken() is called when a slot turns OCCUPIED: if a car came in through the
+    gate it has parked; otherwise a car moved to another slot (or the sensor glitched),
+    so one exit credit is void and no phantom exit opens the barrier."""
 
     def __init__(self, close_delay_ms, exit_delay_ms=5000, exit_max_ms=30000):
         self.close_delay_ms = close_delay_ms
@@ -118,6 +148,7 @@ class Gate:
         self.car = False
         self.denied = False       # the car now at the gate was refused
         self.exits = 0            # exit credits: cars that left a slot and are not out yet
+        self.entries = 0          # cars that came in through the gate and have not parked yet
         self._exiting = False     # the car now at the IR is an exiting car
         self._clear_since = None
         self._exit_at = None      # open for the first pending exit at this time
@@ -131,6 +162,18 @@ class Gate:
                 self._exit_until = until
         elif self._exit_at is None:               # keep the earlier time: first car must not wait
             self._exit_at = ticks_add(now, self.exit_delay_ms)
+
+    def slot_taken(self, now):
+        if self.entries > 0:
+            self.entries -= 1
+        elif self.exits > 0:
+            self.exits -= 1
+            if self.exits == 0:
+                self._exit_at = None              # nobody is leaving after all
+                if self._exit_until is not None:
+                    self._exit_until = None
+                    if not self.car and self._clear_since is None:
+                        self._clear_since = now   # close after the normal delay
 
     def _open_for_exit(self, now, actions):
         self._exit_at = None
@@ -166,6 +209,8 @@ class Gate:
                     self.exits = max(0, self.exits - 1)
                     if self.exits == 0:
                         self._exit_until = None   # all out: normal close delay
+                elif self.position == OPEN:
+                    self.entries += 1             # an entering car passed the open gate
                 self.car, self.denied = False, False
                 self._clear_since = now
             if self.position == OPEN and self._may_close(now):

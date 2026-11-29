@@ -202,12 +202,15 @@ class WsClient:
         self.sock = None
         self._poller = None
         self._buf = b""
+        self.rx = 0             # chunks received so far (any frame, pongs included)
+        self._timeout_s = 1
 
     def connected(self):
         return self.sock is not None
 
     def connect(self, host, port, path, headers=None, timeout_s=1):
         self.close()
+        self._timeout_s = timeout_s
         key = binascii.b2a_base64(urandom(16)).strip()
         req = "GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" \
               "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n" % (path, host, port, key.decode())
@@ -243,6 +246,7 @@ class WsClient:
             if not chunk:
                 self.close()
                 raise OSError("ws: closed by server")
+            self.rx += 1
             self._buf += chunk
             if len(self._buf) > 8192:
                 self.close()
@@ -269,7 +273,7 @@ class WsClient:
     def _send(self, opcode, payload):
         s = self.sock
         s.setblocking(True)
-        s.settimeout(2)
+        s.settimeout(self._timeout_s)
         try:
             _send_all(s, ws_frame(opcode, payload))
         finally:
@@ -293,6 +297,8 @@ class DeviceLink:
     BACKOFF_MS = (1000, 2000, 5000, 10000, 20000)
     POST_BACKOFF_MS = (500, 1000, 2000, 4000)   # 404/5xx: the server is up but failing
     ONLINE_MS = 15000                            # online = an ingest succeeded this recently
+    WS_DEAD_MS = 45000                           # no frame (not even a pong) this long = dead
+    MAX_GATE_EVENTS = 10                         # offline for long: keep only the newest
 
     def __init__(self, device_id, key, host, port, firmware_version, timeout_s=1, health=None):
         self.device_id, self.key = device_id, key
@@ -306,6 +312,8 @@ class DeviceLink:
         self._ws_fail = 0
         self._ws_next = None
         self._ws_last_ping = None
+        self._ws_rx_at = None
+        self._ws_rx = 0
         self._post_next = None
         self._post_fail = 0
         self.last_ok = None
@@ -329,12 +337,20 @@ class DeviceLink:
 
     def gate_event(self, event):
         self._gate_events.append(event)
+        if len(self._gate_events) > self.MAX_GATE_EVENTS:
+            self._gate_events.pop(0)
 
     def tick(self, now, slots, budget=2):
         """slots: list of {"id", "state"} with known states only. Polls the WebSocket
         (never blocks), then makes at most `budget` blocking calls (WS connect, POST),
-        each bounded by timeout_s. Returns how many it made."""
-        used = 1 if self._tick_ws(now, budget > 0) else 0
+        each bounded by timeout_s. Returns how many it made.
+        While the WebSocket is down the POST goes first: the server then has our slots
+        before it sends the availability on connect (no stale FULL after an outage)."""
+        used = 0
+        if budget > 0 and not self.ws.connected() and self._tick_post(now, slots):
+            used += 1
+        if self._tick_ws(now, used < budget):
+            used += 1
         if used < budget and self._tick_post(now, slots):
             used += 1
         return used
@@ -344,6 +360,10 @@ class DeviceLink:
             try:
                 for text in self.ws.poll():
                     self._on_message(text)
+                if self.ws.rx != self._ws_rx:
+                    self._ws_rx, self._ws_rx_at = self.ws.rx, now
+                elif ticks_diff(now, self._ws_rx_at) >= self.WS_DEAD_MS:
+                    raise OSError("ws: no frame for %d ms" % self.WS_DEAD_MS)
                 if self._ws_last_ping is None or ticks_diff(now, self._ws_last_ping) >= self.WS_PING_MS:
                     self._ws_last_ping = now
                     self.ws.ping()
@@ -361,6 +381,7 @@ class DeviceLink:
                             {"X-Device-Key": self.key}, timeout_s=self.timeout_s)
             print(self.device_id, "ws connected")
             self._ws_fail, self._ws_last_ping = 0, now
+            self._ws_rx, self._ws_rx_at = self.ws.rx, now
             self.health.ok()
         except Exception as e:
             if not isinstance(e, ProtocolError):

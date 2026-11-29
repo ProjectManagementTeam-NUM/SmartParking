@@ -22,19 +22,27 @@ has an HC-SR04 and a green/red LED. Decision D-09/D-14: MicroPython. The Platfor
 - Slot: one HC-SR04 reading per loop (round-robin). Distance < `OCCUPIED_BELOW_CM` = occupied;
   state changes after `STABLE_READS` consistent readings. Invalid readings (no echo, < 2 cm,
   > 400 cm — the newer module type returns ~825 cm when nothing echoes) are ignored, never
-  counted as FREE. LEDs: green = free, red = occupied, both off = not known yet.
+  counted as FREE; `SENSOR_FAULT_READS` of them in a row (sensor unplugged) make the slot
+  not known again. LEDs: green = free, red = occupied, both off = not known. A not-known
+  slot is left out of the POST (the protocol reports only FREE/OCCUPIED).
 - Gate: car at the IR sensor → open if the parking is available, otherwise keep closed and
   report `DENIED` once; close `GATE_CLOSE_DELAY_MS` after the car has gone. A refused car that
-  is still waiting gets in as soon as a slot frees.
+  is still waiting gets in as soon as a slot frees. An IR that reads "car" for longer than
+  `IR_STUCK_MS` is treated as jammed: ignored until it reads clear, OLED `IR FAULT`.
 - Exit: there is no sensor inside the gate. When a slot goes OCCUPIED → FREE, one exiting
   car is expected: the barrier opens `EXIT_OPEN_DELAY_MS` later (even if the site is FULL),
   or at once if the car reaches the IR earlier, and closes `GATE_CLOSE_DELAY_MS` after it has
   passed (at most `EXIT_MAX_OPEN_MS` if no car comes). The IR cannot tell direction, so a car
-  arriving while an exit is expected counts as that exit. Exits are not reported to the API
-  (the protocol only has `OPENED`/`DENIED` for entries).
+  arriving while an exit is expected counts as that exit. A slot turning OCCUPIED without a
+  car having come in through the gate (re-park, sensor glitch) cancels one expected exit, so
+  no phantom exit opens a FULL site. Exits are not reported to the API (the protocol only
+  has `OPENED`/`DENIED` for entries).
 - Network: socket steps time out after `NET_TIMEOUT_S`; after a network error the API host
   is skipped for 5 s; at most one blocking network call per loop; 404/5xx answers back off
-  0.5 s → 4 s; the OLED shows ONLINE only if an ingest succeeded within the last 15 s.
+  0.5 s → 4 s; the OLED shows ONLINE only if an ingest succeeded within the last 15 s. A
+  WebSocket with no frame (not even a pong) for 45 s is closed and reopened. While it is
+  down the POST goes first, so the availability sent on connect already has our slots.
+  At most 10 gate events are kept while offline (newest).
 - Availability: the server's last `availability` message (kept while the socket is down, as
   the protocol says); before the first message, the local slot sensors.
 - Power: servo moves are spaced by `SERVO_GAP_MS` and the PWM is switched off after
@@ -77,4 +85,14 @@ and the closed/open angles of each barrier in `SERVO_ANGLES`.
    site A barrier closed and the board reports `DENIED`.
 
 Desktop tests: `python3 -m pytest firmware/micropython/tests -q`, or without pytest
-`python3 firmware/micropython/tests/test_firmware.py`. CI runs both (job `firmware`).
+`python3 firmware/micropython/tests/test_firmware.py` and `.../test_app.py` (app.py with
+`machine`/`network` stubbed). CI runs all of them (job `firmware`).
+
+## Demo checklist
+
+1. Power: 45 W USB-C PD adapter into the extension board (not the laptop).
+2. Phone hotspot on; laptop joined; laptop IP = `API_HOST` in the board's `config.py`
+   (if it changed, edit `config.py` and `mpremote cp config.py : + reset`).
+3. `npm run db:up`, `SEED_SIMULATED_STATE=OCCUPIED npm run db:seed`, then start the API.
+4. Board boots: both OLEDs show `ONLINE`; no `IR FAULT`; every slot LED green or red.
+5. Run the wow case once before the audience (FULL → `DENIED`, slot frees → car gets in).

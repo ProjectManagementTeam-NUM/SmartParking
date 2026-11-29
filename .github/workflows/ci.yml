@@ -45,3 +45,4 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest firmware/micropython/tests -q
       - run: python firmware/micropython/tests/test_firmware.py
+      - run: python firmware/micropython/tests/test_app.py

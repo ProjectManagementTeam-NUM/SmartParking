@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
 import logic  # noqa: E402
 import net  # noqa: E402
-from logic import Debounce, Gate, ServoScheduler, SlotFilter  # noqa: E402
+from logic import Debounce, Gate, ServoScheduler, SlotFilter, StuckGuard  # noqa: E402
 from mock_api import MockApi  # noqa: E402
 
 
@@ -32,6 +32,30 @@ def test_slot_filter_needs_stable_readings_and_ignores_invalid():
     assert not f.update(5) and not f.update(20)  # glitch resets the candidate
     assert not f.update(5) and not f.update(5)
     assert f.update(5) and f.label() == "OCCUPIED"
+
+
+def test_slot_filter_unknown_after_many_invalid_readings():
+    # An unplugged sensor (only -1/-2 readings) must not freeze the last state.
+    f = SlotFilter(threshold_cm=10, stable=3, max_invalid=5)
+    for _ in range(3):
+        f.update(5)
+    assert f.label() == "OCCUPIED"
+    assert not any(f.update(None) for _ in range(4))
+    assert f.update(None) and f.label() == "UNKNOWN"   # 5th invalid reading in a row
+    assert not f.update(None)                           # reported once
+    assert not f.update(5) and not f.update(5) and f.update(5) and f.label() == "OCCUPIED"
+
+
+def test_stuck_ir_is_ignored_after_limit_so_gate_can_close():
+    s = StuckGuard(limit_ms=60000)
+    g = Gate(close_delay_ms=2000)
+    assert g.update(s.update(True, 0), True, 0) == ["open", "OPENED"]
+    assert g.update(s.update(True, 59999), True, 59999) == []
+    assert s.update(True, 60000) is False and s.stuck   # jammed sensor
+    assert g.update(False, True, 60000) == []
+    assert g.update(s.update(True, 62000), True, 62000) == ["close"]
+    assert s.update(False, 63000) is False and not s.stuck
+    assert s.update(True, 63100) is True                # works again once it reads clear
 
 
 def test_debounce():
@@ -140,6 +164,36 @@ def test_gate_two_exits_first_car_not_delayed_and_gate_waits_for_both():
     assert g.exits == 0
 
 
+def test_gate_exit_cancelled_when_car_parks_again_without_entering():
+    # Re-park inside the site or sensor noise (OCCUPIED -> FREE -> OCCUPIED): no phantom exit.
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    g.slot_taken(1500)
+    assert g.exits == 0
+    assert g.update(False, False, 5000) == []                 # no opening
+    assert g.update(True, False, 8000) == ["DENIED"]          # FULL: entering car still refused
+
+
+def test_gate_exit_cancelled_after_opening_closes_after_delay():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    g.request_exit(0)
+    assert g.update(False, True, 5000) == ["open", "EXIT"]
+    g.slot_taken(6000)
+    assert g.update(False, True, 7999) == []
+    assert g.update(False, True, 8000) == ["close"]
+
+
+def test_gate_slot_taken_by_entering_car_keeps_exit_credit():
+    g = Gate(close_delay_ms=2000, exit_delay_ms=5000, exit_max_ms=30000)
+    assert g.update(True, True, 0) == ["open", "OPENED"]
+    assert g.update(False, True, 500) == []                   # the car drove in
+    g.request_exit(1000)                                      # another car leaves its slot
+    g.slot_taken(2000)                                        # the entering car parks
+    assert g.entries == 0 and g.exits == 1
+    assert g.update(False, True, 2500) == []                  # exit pending: stays open
+    assert g.update(False, True, 6000) == ["EXIT"]
+
+
 def test_servo_scheduler_spaces_moves_and_releases():
     s = ServoScheduler(gap_ms=400, hold_ms=800)
     s.request("A", 90)
@@ -242,6 +296,54 @@ def test_post_rejects_slot_of_other_site():
         api.close()
 
 
+def test_post_goes_first_while_websocket_is_down():
+    # The availability the server sends on WS connect must already include our slots.
+    api = MockApi(host="127.0.0.1", verbose=False)
+    try:
+        link = net.DeviceLink("esp32-a", "dev-esp32-a", "127.0.0.1", api.port, "test")
+        slots = [{"id": "A1", "state": "FREE"}]
+        assert link.tick(0, slots, budget=1) == 1
+        assert len(api.ingests) == 1 and api.ws_upgrades == 0
+        assert link.tick(100, slots, budget=1) == 1
+        assert api.ws_upgrades == 1 and link.ws.connected()
+    finally:
+        api.close()
+
+
+def test_silent_websocket_is_closed_and_reconnected():
+    # A peer that vanished (IP change, hotspot reconnect) never closes the socket.
+    api = MockApi(host="127.0.0.1", verbose=False)
+    try:
+        link = net.DeviceLink("esp32-a", "dev-esp32-a", "127.0.0.1", api.port, "test")
+        slots = [{"id": "A1", "state": "FREE"}]
+        t = 0
+        while t < 60000:                              # pongs come back: stays connected
+            link.tick(t, slots)
+            time.sleep(0.005)
+            t += 1000
+        assert api.ws_upgrades == 1
+        api.answer_pings = False
+        while t < 84000:
+            link.tick(t, slots)
+            time.sleep(0.005)
+            t += 1000
+        assert api.ws_upgrades == 1                   # not yet WS_DEAD_MS without a frame
+        while t < 92000:
+            link.tick(t, slots)
+            time.sleep(0.005)
+            t += 1000
+        assert api.ws_upgrades == 2 and link.ws.connected()
+    finally:
+        api.close()
+
+
+def test_gate_event_queue_keeps_only_newest():
+    link = net.DeviceLink("esp32-a", "k", "127.0.0.1", 1, "t")
+    for i in range(15):
+        link.gate_event("OPENED" if i < 14 else "DENIED")
+    assert len(link._gate_events) == link.MAX_GATE_EVENTS and link._gate_events[-1] == "DENIED"
+
+
 def test_ingest_server_error_backs_off_instead_of_hammering():
     # Review #29 item 1: a 500 made the board POST every loop (~10/s).
     api = MockApi(host="127.0.0.1", verbose=False)
@@ -295,15 +397,20 @@ def test_online_needs_recent_ingest_and_wifi_drop_clears_it():
         api.close()
 
 
-if __name__ == "__main__":      # no pytest needed (review #29 item 5)
-    _tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    _failed = 0
-    for _name, _fn in _tests:
+def run_tests(namespace):
+    """Run every test_* function in namespace without pytest (review #29 item 5)."""
+    tests = [(n, f) for n, f in sorted(namespace.items()) if n.startswith("test_") and callable(f)]
+    failed = 0
+    for name, fn in tests:
         try:
-            _fn()
-            print("ok  ", _name)
+            fn()
+            print("ok  ", name)
         except Exception as e:  # AssertionError included
-            _failed += 1
-            print("FAIL", _name, repr(e))
-    print("%d passed, %d failed" % (len(_tests) - _failed, _failed))
-    sys.exit(1 if _failed else 0)
+            failed += 1
+            print("FAIL", name, repr(e))
+    print("%d passed, %d failed" % (len(tests) - failed, failed))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    run_tests(globals())

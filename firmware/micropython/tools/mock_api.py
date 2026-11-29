@@ -23,6 +23,8 @@ class MockApi:
         self.ingests = []                       # (device_id, body) for tests
         self.requests = 0                       # every POST /api/ingest, answered or not
         self.force_status = None                # tests: answer every ingest with this status
+        self.ws_upgrades = 0                    # accepted WebSocket connections
+        self.answer_pings = True                # tests: False = a peer that went silent
         self.availability = {"A": ("AVAILABLE", 4), "B": ("AVAILABLE", 5)}
         self._ws = []                           # (conn, parking)
         self._lock = threading.Lock()
@@ -103,6 +105,7 @@ class MockApi:
             conn.close()
             return
         accept = base64.b64encode(hashlib.sha1(hdr["sec-websocket-key"].encode() + GUID).digest())
+        self.ws_upgrades += 1                   # before the 101: the client may check at once
         conn.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                      b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
         parking = PARKING[dev]
@@ -118,7 +121,7 @@ class MockApi:
                 data = conn.recv(1024)
                 if not data:
                     break
-                if data[0] & 0x0F == 0x9:       # ping -> pong
+                if data[0] & 0x0F == 0x9 and self.answer_pings:   # ping -> pong
                     conn.sendall(bytes([0x8A, 0]))
         except OSError:
             pass

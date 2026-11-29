@@ -23,6 +23,7 @@ SLOTS = (
 # Calibrate on the model with tools/calibrate.py (empty vs. car) and put the midpoint here.
 OCCUPIED_BELOW_CM = (10, 10, 10)
 STABLE_READS = 3              # consistent readings before a slot changes state
+SENSOR_FAULT_READS = 30       # this many invalid readings in a row (~9 s) = UNKNOWN (unplugged)
 
 # ---- Sites: IR gate sensor, servo, OLED (I2C id, SDA, SCL) ------------------------
 SITES = {
@@ -35,6 +36,7 @@ SERVO_ANGLES = {"A": {"closed": 90, "open": 0}, "B": {"closed": 0, "open": 90}}
 IR_ACTIVE_LOW = True          # IR module output LOW = object detected
 IR_ON_MS = 150                # car must be seen this long at the gate
 IR_OFF_MS = 400               # and gone this long before it counts as passed
+IR_STUCK_MS = 60000           # "car" longer than this = jammed sensor: ignored, OLED "IR FAULT"
 GATE_CLOSE_DELAY_MS = 2000    # barrier closes this long after the car has passed
 # Exit: no sensor inside the gate, so a slot turning OCCUPIED -> FREE counts one exiting car.
 # The barrier opens EXIT_OPEN_DELAY_MS later and stays open until the exiting car has passed
