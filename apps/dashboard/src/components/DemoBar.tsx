@@ -23,9 +23,9 @@ export function DemoBar({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex flex-col items-end gap-3">
       {isOpen && (
-        <div className="w-80 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl transition-all">
+        <div className="w-[calc(100vw-2rem)] sm:w-80 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xl transition-all">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h4 className="text-sm font-bold text-navy-900">Туршилтын удирдлага (Demo)</h4>
@@ -94,10 +94,11 @@ export function DemoBar({
       {/* Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full bg-navy-900 px-4 py-2.5 text-xs font-bold text-white shadow-xl hover:bg-navy-800 active:scale-95 transition-all"
+        className="flex items-center gap-2 rounded-full bg-navy-900 px-3.5 sm:px-4 py-2.5 text-xs font-bold text-white shadow-xl hover:bg-navy-800 active:scale-95 transition-all"
       >
         <span className="flex size-2 rounded-full bg-amber-400 animate-pulse" />
-        {isOpen ? "Хаах" : "Туршилтын удирдлага (Demo)"}
+        <span className="sm:hidden">{isOpen ? "Хаах" : "Демо"}</span>
+        <span className="hidden sm:inline">{isOpen ? "Хаах" : "Туршилтын удирдлага (Demo)"}</span>
       </button>
     </div>
   );

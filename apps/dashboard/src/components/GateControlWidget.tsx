@@ -20,9 +20,9 @@ export function GateControlWidget({
   const lastDecision = parking.gate?.lastDecision;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
         <div>
           <h3 className="text-base font-bold text-navy-900">Хаалтын шуурхай удирдлага</h3>
           <p className="text-xs text-slate-500">ESP32 SG90 Серво мотор & Орох хаалт</p>
@@ -76,10 +76,9 @@ export function GateControlWidget({
 
           {/* Barrier Arm with Animated Angle */}
           <div
-            className="origin-bottom-left transition-transform duration-700 ease-out flex items-center"
+            className="origin-bottom-left transition-transform duration-700 ease-out flex items-center w-36 sm:w-[220px]"
             style={{
               transform: isOpen ? "rotate(-75deg)" : "rotate(0deg)",
-              width: "220px",
             }}
           >
             <div className="h-4 w-full rounded-r-md border border-slate-400/30 flex overflow-hidden shadow-lg bg-white">
