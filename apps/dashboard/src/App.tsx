@@ -26,21 +26,24 @@ import { StatCards } from "./components/StatCards";
 export function App() {
   const [currentTab, setCurrentTab] = useState("overview");
   const [lang, setLang] = useState<"mn" | "en">("mn");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const state = useSyncExternalStore(subscribe, getState);
 
   const currentParking = state.parkings[state.selectedParkingId];
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 font-sans text-navy-900">
-      {/* 1. Left Sidebar Navigation */}
+    <div className="flex min-h-dvh lg:h-screen w-full overflow-x-hidden bg-slate-50 font-sans text-navy-900">
+      {/* 1. Left Sidebar Navigation & Mobile Drawer */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
         esp32Online={state.esp32.online}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       {/* 2. Main Container */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col min-w-0 lg:overflow-hidden">
         {/* Top Header */}
         <Header
           selectedParkingId={state.selectedParkingId}
@@ -48,10 +51,11 @@ export function App() {
           socketConnected={state.socketUp}
           lang={lang}
           onToggleLang={() => setLang(lang === "mn" ? "en" : "mn")}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         {/* Scrollable Dashboard Body */}
-        <main className="flex-1 overflow-y-auto p-8 space-y-6">
+        <main className="flex-1 lg:overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 space-y-5 sm:space-y-6">
           {/* Top KPI Cards (Always visible or in overview) */}
           <StatCards
             parking={currentParking}

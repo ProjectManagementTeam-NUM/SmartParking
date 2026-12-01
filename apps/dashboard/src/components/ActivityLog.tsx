@@ -13,9 +13,10 @@ export function ActivityLog({ events }: ActivityLogProps) {
           <h3 className="text-base font-bold text-navy-900">Бодит цагийн үйл явдлын лог</h3>
           <p className="text-xs text-slate-500">Системийн сүүлийн 20 эвент ба мэдэгдлүүд</p>
         </div>
-        <span className="flex items-center gap-1.5 text-xs text-green-600 font-semibold">
+        <span className="flex shrink-0 whitespace-nowrap items-center gap-1.5 text-xs text-green-600 font-semibold">
           <span className="size-2 rounded-full bg-green-500 animate-pulse" />
-          Шууд дамжуулж байна
+          <span className="hidden sm:inline">Шууд дамжуулж байна</span>
+          <span className="sm:hidden">Шууд</span>
         </span>
       </div>
 

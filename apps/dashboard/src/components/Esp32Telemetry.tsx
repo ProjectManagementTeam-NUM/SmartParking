@@ -15,7 +15,7 @@ export function Esp32Telemetry({ esp32, onToggleOffline }: Esp32TelemetryProps) 
           <p className="text-xs text-slate-500">Zone A төхөөрөмж ба физик мэдрэгчийн төлөв</p>
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+          className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
             esp32.online
               ? "bg-green-100 text-green-700"
               : "bg-red-100 text-red-700"
@@ -26,7 +26,7 @@ export function Esp32Telemetry({ esp32, onToggleOffline }: Esp32TelemetryProps) 
               esp32.online ? "bg-green-600 animate-pulse" : "bg-red-600"
             }`}
           />
-          {esp32.online ? "● Онлайн" : "● Offline"}
+          {esp32.online ? "Онлайн" : "Offline"}
         </span>
       </div>
 

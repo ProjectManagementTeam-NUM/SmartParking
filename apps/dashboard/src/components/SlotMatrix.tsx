@@ -8,8 +8,8 @@ interface SlotMatrixProps {
 
 export function SlotMatrix({ slots, onToggleSlot }: SlotMatrixProps) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
         <div>
           <h3 className="text-base font-bold text-navy-900">Зогсоолын бодит матриц (2x3)</h3>
           <p className="text-xs text-slate-500">
@@ -22,7 +22,7 @@ export function SlotMatrix({ slots, onToggleSlot }: SlotMatrixProps) {
       </div>
 
       {/* 2x3 Grid Container */}
-      <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         {slots.map((slot) => {
           const isFree = slot.state === "FREE";
           const isOccupied = slot.state === "OCCUPIED";
