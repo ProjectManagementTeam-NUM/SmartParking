@@ -1,28 +1,25 @@
-import { useParkings } from "@smart-parking/api-client/react";
-import { LanguageToggle, ParkingCard } from "@smart-parking/ui";
-import { useTranslation } from "react-i18next";
+import { useEffect } from "react";
+import { useGeolocation, useSelectedParkingId } from "./hooks";
+import { ParkingDetail } from "./ParkingDetail";
+import { ParkingList } from "./ParkingList";
 
 export function App() {
-  const { t } = useTranslation();
-  const parkings = useParkings();
+  const selectedId = useSelectedParkingId();
+  const position = useGeolocation();
+
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+  }, [selectedId]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="flex items-center justify-between bg-brand px-4 py-3 text-white">
-        <h1 className="text-lg font-semibold">{t("app.driverTitle")}</h1>
-        <LanguageToggle />
-      </header>
-      <main className="mx-auto max-w-md space-y-3 p-4">
-        {parkings.isPending && <p className="text-slate-500">{t("common.loading")}</p>}
-        {parkings.isError && (
-          <p role="alert" className="rounded-lg bg-occupied/10 p-3 text-occupied">
-            {t("common.error")}
-          </p>
-        )}
-        {parkings.data?.map((parking) => (
-          <ParkingCard key={parking.id} parking={parking} />
-        ))}
-      </main>
+    <div
+      className={`mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-4 pt-4 pb-6 ${selectedId ? "gap-3.5" : "gap-4"}`}
+    >
+      {selectedId ? (
+        <ParkingDetail key={selectedId} id={selectedId} position={position} />
+      ) : (
+        <ParkingList position={position} />
+      )}
     </div>
   );
 }

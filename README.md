@@ -48,6 +48,19 @@ Base URL `http://localhost:3000/api`. Contracts: `packages/shared`. Device wire 
 Operator auth: `Authorization: Bearer $OPERATOR_TOKEN` (unset token → always `401`).
 Socket.IO: `parking.updated` to everyone; `subscribe { parkingId }` for `slot.updated`; connect with `auth: { token }` for the dashboard feed (`slot.updated`, `device.updated`, `event.created`).
 
+## Demo mode (no backend or firmware)
+
+```bash
+npm install
+npm run demo         # driver app at http://localhost:5173/?demo
+```
+
+The driver app runs on in-memory sample data (parkings A/B, 12 slots). The **Демо** button opens test
+controls: a car arriving at a gate (lets it in or denies it), a car leaving, filling a parking, dropping the
+realtime socket, ESP32 sensors going offline (slots become UNKNOWN), the API going down, and random
+simulator traffic. `--host` is on, so a phone on the same Wi-Fi can open `http://<laptop-ip>:5173/?demo`.
+Any build also accepts `?demo` in the URL; the demo code is a separate chunk loaded only then.
+
 ## Repository
 
 | Path                  | What                                                  | Owner     |
