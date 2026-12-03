@@ -39,11 +39,17 @@ export function ConnectionBanner({
 }
 
 /** "Live · 2 сек өмнө": shown above the list while the socket is up. */
-export function LiveStatus({ updatedAt }: { updatedAt: number }) {
+export function LiveStatus({
+  updatedAt,
+  className = "",
+}: {
+  updatedAt: number;
+  className?: string;
+}) {
   const { t } = useTranslation();
   const seconds = useSecondsSince(updatedAt);
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className={`flex items-center justify-between gap-3 ${className}`}>
       <ConnectionIndicator state="live" />
       {updatedAt > 0 && (
         <p className="text-body-s whitespace-nowrap text-ink-muted">

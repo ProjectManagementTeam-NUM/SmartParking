@@ -26,10 +26,13 @@ export const mn = {
       SIMULATED: "Симуляци",
     },
     suggested: "Энд зогс",
+    accessible: "Хөгжлийн бэрхшээлтэй иргэний байр",
   },
   gate: {
     label: "Орох хаалт",
-    closedFull: "Орох хаалт хаалттай",
+    closedFull: "Хаалт хаалттай — дүүрсэн",
+    willAdmit: "Нэвтрүүлнэ",
+    willDeny: "Нэвтрүүлэхгүй",
     position: {
       OPEN: "Нээлттэй",
       CLOSED: "Хаалттай",
@@ -39,6 +42,7 @@ export const mn = {
       DENIED: "Татгалзсан",
     },
     lastDecision: "Сүүлийн шийдвэр: {{decision}}, {{time}}",
+    lastDecisionNoTime: "Сүүлийн шийдвэр: {{decision}}",
     noDecision: "Одоогоор шийдвэр гараагүй",
   },
   connection: {
@@ -79,6 +83,7 @@ export const mn = {
     pickedTitle: "Таны сонгосон байр: {{label}}",
     suggestedRule: "Хамгийн бага дугаартай сул байр.",
     pickedRule: "Байрны зураг дээрээс та сонгосон.",
+    sensorRule: "Бодит мэдрэгчтэй ({{sensor}}).",
     sourceRule: {
       LIVE: "Бодит мэдрэгчтэй.",
       SIMULATED: "Симулятороор удирдагддаг.",

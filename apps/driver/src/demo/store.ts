@@ -26,8 +26,13 @@ export interface DemoState {
 
 const LATENCY_MS = 250;
 const AUTO_EVERY_MS = 5000;
-// Same layout as the seed: A1–A2 and B1 have a real HC-SR04, the rest are simulated.
+// Same as the seed and the physical model: A1–A2 and B1 have a real HC-SR04 (S1–S3), the other 9
+// bays hold fixed toy cars. Ids stay A1…B6; labels are the sticker names (A1 → A-04, …).
 const LIVE_COUNT: Record<ParkingId, number> = { A: 2, B: 1 };
+const STICKER_LABELS: Record<ParkingId, readonly string[]> = {
+  A: ["A-04", "A-05", "A-01", "A-02", "A-03", "A-06"],
+  B: ["B-02", "B-01", "B-03", "B-04", "B-05", "B-06"],
+};
 
 function now() {
   return new Date().toISOString();
@@ -39,13 +44,13 @@ function makeParking(
   address: string,
   lat: number,
   lng: number,
-  states: SlotState[],
 ): ParkingDetail {
-  const slots: Slot[] = states.map((state, index) => ({
+  // Like `SEED_SIMULATED_STATE=OCCUPIED npm run db:seed` with the sensors reporting free bays.
+  const slots: Slot[] = STICKER_LABELS[id].map((label, index) => ({
     id: `${id}${index + 1}`,
     parkingId: id,
-    label: `${id}${index + 1}`,
-    state,
+    label,
+    state: index < LIVE_COUNT[id] ? "FREE" : "OCCUPIED",
     source: index < LIVE_COUNT[id] ? "LIVE" : "SIMULATED",
     deviceId: index < LIVE_COUNT[id] ? `esp32-${id.toLowerCase()}` : "simulator",
     updatedAt: now(),
@@ -65,28 +70,15 @@ function makeParking(
 function initialState(): DemoState {
   return {
     parkings: {
-      A: makeParking("A", "Зогсоол A", "Сүхбаатарын талбай", 47.9186, 106.9177, [
-        "OCCUPIED",
-        "FREE",
-        "FREE",
-        "OCCUPIED",
-        "FREE",
-        "FREE",
-      ]),
-      // The "2-car scenario" starts here: B has a single free slot left.
-      B: makeParking("B", "Зогсоол B", "Энхтайваны өргөн чөлөө", 47.9135, 106.9156, [
-        "FREE",
-        "OCCUPIED",
-        "OCCUPIED",
-        "OCCUPIED",
-        "OCCUPIED",
-        "OCCUPIED",
-      ]),
+      A: makeParking("A", "Зогсоол A", "Сүхбаатарын талбай", 47.9186, 106.9177),
+      // The "2-car scenario" starts here: B has a single free slot left (B-02, sensor S3).
+      B: makeParking("B", "Зогсоол B", "Энхтайваны өргөн чөлөө", 47.9135, 106.9156),
     },
     socketUp: true,
     apiDown: false,
     sensorsOffline: false,
-    auto: true,
+    // Off at start, so a scenario played from the panel is not disturbed.
+    auto: false,
   };
 }
 
@@ -259,13 +251,16 @@ export function reset() {
   for (const id of ["A", "B"] as const) updateParking(id, (p) => p);
 }
 
-/** The simulator: now and then a simulated slot changes, so the list visibly updates in real time. */
+/**
+ * Random traffic on the sensor bays (the only ones that change on the model), so the screens
+ * visibly update in real time. Skipped while the sensors are offline.
+ */
 export function startAutoTraffic(): () => void {
   const timer = setInterval(() => {
-    if (!state.auto) return;
+    if (!state.auto || state.sensorsOffline) return;
     const id: ParkingId = Math.random() < 0.5 ? "A" : "B";
     const candidates = state.parkings[id].slots.filter(
-      (slot) => slot.source === "SIMULATED" && slot.state !== "UNKNOWN",
+      (slot) => slot.source === "LIVE" && slot.state !== "UNKNOWN",
     );
     const slot = candidates[Math.floor(Math.random() * candidates.length)];
     if (slot) setSlot(id, slot.id, slot.state === "FREE" ? "OCCUPIED" : "FREE");

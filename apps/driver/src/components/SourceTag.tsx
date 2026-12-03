@@ -1,8 +1,8 @@
 import type { SlotSource } from "@smart-parking/shared";
 import { useTranslation } from "react-i18next";
 
-/** Live = real HC-SR04 sensor. Simulated = simulator-driven. */
-export function SourceTag({ source }: { source: SlotSource }) {
+/** Live = real HC-SR04 sensor (with its number on the model, S1–S3). Simulated = simulator-driven. */
+export function SourceTag({ source, sensorNo }: { source: SlotSource; sensorNo?: string }) {
   const { t } = useTranslation();
   const live = source === "LIVE";
   return (
@@ -12,6 +12,7 @@ export function SourceTag({ source }: { source: SlotSource }) {
     >
       {live && <span aria-hidden="true" className="size-1.5 rounded-full bg-blue-600" />}
       {t(`slot.source.${source}`)}
+      {live && sensorNo && <span className="font-semibold">{sensorNo}</span>}
     </span>
   );
 }

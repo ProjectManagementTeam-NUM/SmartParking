@@ -16,7 +16,8 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: "h-10 px-4 text-body-s font-medium",
+  // 44 px: the minimum touch target (Figma draws MD at 40).
+  md: "h-11 px-4 text-body-s font-medium",
   lg: "h-12 px-[22px] text-h4 font-semibold",
 };
 

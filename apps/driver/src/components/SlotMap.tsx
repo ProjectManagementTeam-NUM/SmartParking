@@ -1,75 +1,110 @@
-import type { Gate, ParkingStatus, Slot } from "@smart-parking/shared";
+import type { ParkingStatus, Slot } from "@smart-parking/shared";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import { sortSlots } from "./ParkingSiteCard";
+import { AccessibleMark } from "./AccessibleMark";
+import { slotRows } from "./slot-rows";
 import { SlotTile } from "./SlotTile";
 import { SourceTag } from "./SourceTag";
 
-const PER_ROW = 3;
-
 export interface SlotMapProps {
+  parkingId: string;
   slots: readonly Slot[];
   status: ParkingStatus;
-  gate: Gate | null;
+  hasGate: boolean;
   targetId: string | null;
   onPick: (slotId: string) => void;
 }
 
-/** The lot seen from the entrance: rows of 3 bays, an aisle between facing rows, the gate at the bottom. */
-export function SlotMap({ slots, status, gate, targetId, onPick }: SlotMapProps) {
+function Lane({ letter, row, rows }: { letter: string; row: number; rows: number }) {
+  const middle = row === Math.floor((rows - 1) / 2);
+  return (
+    <li aria-hidden="true" className="relative flex items-center justify-center">
+      <span className="absolute inset-y-0 left-1/2 border-l-2 border-dashed border-line-strong" />
+      {middle && (
+        <span className="relative flex flex-col items-center rounded-ds-sm bg-subtle px-1 py-1.5 text-h3 leading-6 font-semibold text-ink-muted">
+          {letter}
+          <span className="text-body-m">↓</span>
+        </span>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The site as built on the model, seen from above: the gate at the start of the entry lane (top),
+ * cars drive down the lane, bays on its left and right (SITE_LAYOUT).
+ */
+export function SlotMap({ parkingId, slots, status, hasGate, targetId, onPick }: SlotMapProps) {
   const { t } = useTranslation();
-  const sorted = sortSlots(slots);
-  const rows: Slot[][] = [];
-  for (let i = 0; i < sorted.length; i += PER_ROW) rows.push(sorted.slice(i, i + PER_ROW));
+  const rows = slotRows(parkingId, slots);
+  const full = status === "FULL";
 
   return (
     <section
       aria-labelledby="slot-map-title"
       className="flex flex-col gap-3 rounded-ds-lg border border-line bg-surface p-4 shadow-e1"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="slot-map-title" className="text-h4 font-semibold text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="slot-map-title" className="text-h4 font-semibold text-ink">
           {t("driver.slotMap")}
-        </h2>
+        </h3>
         <div className="flex items-center gap-1.5">
           <SourceTag source="LIVE" />
           <SourceTag source="SIMULATED" />
+          <AccessibleMark />
         </div>
       </div>
-      <div className="relative h-[300px] perspective-[900px]">
-        <div className="absolute inset-x-0 top-[-26px] origin-[50%_60%] transform-3d rotate-x-30">
-          <div className="flex flex-col rounded-[14px] bg-subtle px-2.5 pt-2.5 pb-3">
-            <ul aria-label={t("driver.slots")} className="grid grid-cols-3 gap-x-1">
-              {rows.map((row, index) => (
+      <div className="perspective-[1100px]">
+        <div className="mx-auto max-w-[560px] origin-top transform-3d rotate-x-[18deg]">
+          <div className="flex flex-col gap-2 rounded-[14px] bg-subtle px-2.5 pt-2.5 pb-3">
+            {hasGate && (
+              <div className="grid grid-cols-[1fr_52px_1fr] items-center gap-x-1">
+                <span
+                  className={`col-span-1 col-start-1 text-right text-label-s font-medium ${full ? "text-occupied-text" : "text-ink-muted"}`}
+                >
+                  {t(full ? "gate.closedFull" : "gate.label")}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`mx-auto h-1.5 w-10 rounded-[3px] ${full ? "bg-barrier" : "bg-navy-900"}`}
+                />
+              </div>
+            )}
+            <ul
+              aria-label={t("driver.slots")}
+              className="grid grid-cols-[1fr_52px_1fr] gap-x-1 gap-y-1.5"
+            >
+              {rows.map(([left, right], index) => (
                 <Fragment key={index}>
-                  {index % 2 === 1 && (
-                    <li aria-hidden="true" className="relative col-span-3 h-[34px]">
-                      <span className="absolute inset-x-5 top-4 h-0.5 bg-line-strong" />
-                    </li>
-                  )}
-                  {row.map((slot) => (
-                    <li key={slot.id}>
-                      <SlotTile
-                        slot={slot}
-                        target={slot.id === targetId}
-                        onPick={slot.state === "FREE" ? () => onPick(slot.id) : undefined}
+                  {[left, right].map((slot, column) => {
+                    const cell = slot ? (
+                      <li key={slot.id} className={column === 1 ? "col-start-3" : ""}>
+                        <SlotTile
+                          slot={slot}
+                          side={column === 0 ? "left" : "right"}
+                          target={slot.id === targetId}
+                          onPick={slot.state === "FREE" ? () => onPick(slot.id) : undefined}
+                        />
+                      </li>
+                    ) : (
+                      <li
+                        key={`empty-${column}`}
+                        aria-hidden="true"
+                        className={column === 1 ? "col-start-3" : ""}
                       />
-                    </li>
-                  ))}
+                    );
+                    return column === 0 ? (
+                      <Fragment key="left">
+                        {cell}
+                        <Lane letter={parkingId} row={index} rows={rows.length} />
+                      </Fragment>
+                    ) : (
+                      cell
+                    );
+                  })}
                 </Fragment>
               ))}
             </ul>
-            {gate && (
-              <div className="flex items-center justify-center gap-1.5 pt-2.5">
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-10 rounded-[3px] ${gate.position === "OPEN" ? "bg-free" : "bg-barrier"}`}
-                />
-                <span className="text-label-s font-medium text-ink-muted">
-                  {t(status === "FULL" ? "gate.closedFull" : "gate.label")}
-                </span>
-              </div>
-            )}
           </div>
         </div>
       </div>

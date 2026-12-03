@@ -1,6 +1,7 @@
-import type { Slot, SlotState } from "@smart-parking/shared";
+import { ACCESSIBLE_LABELS, SENSOR_NO, type Slot, type SlotState } from "@smart-parking/shared";
 import { useTranslation } from "react-i18next";
 import carUrl from "../assets/car.svg";
+import { AccessibleMark } from "./AccessibleMark";
 import { SourceTag } from "./SourceTag";
 import { StatusDot } from "./StatusDot";
 
@@ -15,22 +16,37 @@ const stateText: Record<SlotState, string> = {
   UNKNOWN: "text-unknown-text",
 };
 
-function Bay({ state, target }: { state: SlotState; target: boolean }) {
-  if (state === "OCCUPIED") return <img src={carUrl} alt="" width={30} height={46} />;
+/** Bays face the lane, so cars sit across the tile, nose away from the lane. */
+function Bay({ state, target, side }: { state: SlotState; target: boolean; side: Side }) {
+  if (state === "OCCUPIED") {
+    return (
+      <img
+        src={carUrl}
+        alt=""
+        width={30}
+        height={46}
+        className={side === "left" ? "-rotate-90" : "rotate-90"}
+      />
+    );
+  }
   if (state === "UNKNOWN") {
     return <span className="text-h3 font-semibold text-unknown-text">?</span>;
   }
   return (
     <span
-      className={`flex h-[46px] w-8 items-center justify-center rounded-lg border-[1.5px] border-dashed text-body-s font-medium ${target ? "border-blue-600 text-blue-600" : "border-free text-free-text"}`}
+      className={`flex h-8 w-[46px] items-center justify-center rounded-lg border-[1.5px] border-dashed text-body-s font-medium ${target ? "border-blue-600 text-blue-600" : "border-free text-free-text"}`}
     >
       P
     </span>
   );
 }
 
+export type Side = "left" | "right";
+
 export interface SlotTileProps {
   slot: Pick<Slot, "id" | "label" | "state" | "source">;
+  /** Which side of the entry lane the bay is on. */
+  side?: Side;
   /** The slot the driver is being sent to (suggested, or picked on the map). */
   target?: boolean;
   /** Set for FREE slots the driver may pick instead of the suggestion. */
@@ -38,17 +54,25 @@ export interface SlotTileProps {
 }
 
 /** One parking slot. FREE green, OCCUPIED red, UNKNOWN grey (device offline > 15 s). */
-export function SlotTile({ slot, target = false, onPick }: SlotTileProps) {
+export function SlotTile({ slot, side = "left", target = false, onPick }: SlotTileProps) {
   const { t } = useTranslation();
-  const label = `${slot.label}, ${t(`slot.state.${slot.state}`)}`;
+  const accessible = ACCESSIBLE_LABELS.includes(slot.label);
+  const label = [
+    slot.label,
+    t(`slot.state.${slot.state}`),
+    ...(accessible ? [t("slot.accessible")] : []),
+  ].join(", ");
   const body = (
     <>
-      <span className="flex w-full flex-wrap items-center justify-between gap-y-1">
-        <span className="text-h4 font-semibold text-ink">{slot.label}</span>
-        <SourceTag source={slot.source} />
+      <span className="flex w-full flex-wrap items-center justify-between gap-1">
+        <span className="flex items-center gap-1">
+          <span className="text-h4 font-semibold text-ink">{slot.label}</span>
+          {accessible && <AccessibleMark />}
+        </span>
+        <SourceTag source={slot.source} sensorNo={SENSOR_NO[slot.label]} />
       </span>
-      <span className="flex min-h-0 w-full flex-1 items-center justify-center">
-        <Bay state={slot.state} target={target} />
+      <span className="flex min-h-[34px] w-full flex-1 items-center justify-center">
+        <Bay state={slot.state} target={target} side={side} />
       </span>
       {target ? (
         <span className="w-full rounded-ds-sm bg-blue-600 px-1.5 py-[3px] text-left text-label-s font-medium text-white">
@@ -66,10 +90,10 @@ export function SlotTile({ slot, target = false, onPick }: SlotTileProps) {
       )}
     </>
   );
-  const className = `flex h-[132px] w-full flex-col items-start gap-1.5 rounded-ds-md ${
+  const className = `flex h-full min-h-[112px] w-full flex-col items-start gap-1 rounded-ds-md ${
     target ? "border-2 border-blue-600 bg-free-bg p-[9px]" : `${tileStyles[slot.state]} p-2.5`
   }`;
-  const data = { "data-state": slot.state, "data-target": target };
+  const data = { "data-state": slot.state, "data-target": target, "data-label": slot.label };
 
   if (onPick) {
     return (

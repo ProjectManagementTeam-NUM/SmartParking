@@ -1,18 +1,22 @@
 import { ApiError } from "@smart-parking/api-client";
-import { useParking, useParkingRoom, useParkings } from "@smart-parking/api-client/react";
-import { suggestSlot, type Gate, type ParkingSummary, type Slot } from "@smart-parking/shared";
+import { useParking, useParkingRoom } from "@smart-parking/api-client/react";
+import {
+  SENSOR_NO,
+  suggestSlot,
+  type Gate,
+  type ParkingSummary,
+  type Slot,
+} from "@smart-parking/shared";
 import { StatusPill } from "@smart-parking/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ButtonLink } from "./components/Button";
 import { SkeletonCard } from "./components/Skeleton";
 import { SlotMap } from "./components/SlotMap";
-import { ConnectionBanner } from "./ConnectionBanner";
 import { ErrorState } from "./ErrorState";
 import { formatDistance, formatTime } from "./format";
-import { parkingHref, useConnection } from "./hooks";
+import { parkingHref } from "./hooks";
 import { distanceKm, pickAlternative, type Position } from "./nearby";
-import { PageHeader } from "./PageHeader";
 
 function FullAlert({
   name,
@@ -79,12 +83,14 @@ function SuggestedSlot({
           {slot.label}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="suggested-title" className="text-h4 font-semibold text-ink">
+          <h3 id="suggested-title" className="text-h4 font-semibold text-ink">
             {t(picked ? "driver.pickedTitle" : "driver.suggestedTitle", { label: slot.label })}
-          </h2>
+          </h3>
           <p className="text-body-s text-ink-muted">
             {t(picked ? "driver.pickedRule" : "driver.suggestedRule")}{" "}
-            {t(`driver.sourceRule.${slot.source}`)}
+            {SENSOR_NO[slot.label]
+              ? t("driver.sensorRule", { sensor: SENSOR_NO[slot.label] })
+              : t(`driver.sourceRule.${slot.source}`)}
           </p>
         </div>
       </div>
@@ -103,7 +109,12 @@ function SuggestedSlot({
   );
 }
 
-function GateCard({ gate }: { gate: Gate }) {
+/**
+ * The server only knows the gate's last decision, not whether the barrier is up right now
+ * (gate.position is never updated), so show that, plus what the gate does next: the ESP32 lets a
+ * car in while the site is AVAILABLE and keeps it out when FULL.
+ */
+function GateCard({ gate, full }: { gate: Gate; full: boolean }) {
   const { t, i18n } = useTranslation();
   const decision =
     gate.lastDecision && gate.lastDecisionAt
@@ -112,50 +123,44 @@ function GateCard({ gate }: { gate: Gate }) {
           time: formatTime(gate.lastDecisionAt, i18n.language),
         })
       : gate.lastDecision
-        ? t(`gate.decision.${gate.lastDecision}`)
+        ? t("gate.lastDecisionNoTime", { decision: t(`gate.decision.${gate.lastDecision}`) })
         : t("gate.noDecision");
   return (
     <div className="flex items-center justify-between gap-3 rounded-ds-lg border border-line bg-surface p-4 shadow-e1">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-body-s">
         <p className="font-medium text-ink">{t("gate.label")}</p>
-        <p className="text-ink-muted">{decision}</p>
+        <p className="text-ink-muted" data-decision={gate.lastDecision ?? "NONE"}>
+          {decision}
+        </p>
       </div>
       <span
-        data-gate={gate.position}
-        className="shrink-0 rounded-full bg-subtle px-2.5 py-1.5 text-body-s font-medium whitespace-nowrap text-ink"
+        data-gate-next={full ? "DENY" : "ADMIT"}
+        className={`shrink-0 rounded-full px-2.5 py-1.5 text-body-s font-medium whitespace-nowrap ${full ? "bg-occupied-bg text-occupied-text" : "bg-free-bg text-free-text"}`}
       >
-        {t(`gate.position.${gate.position}`)}
+        {t(full ? "gate.willDeny" : "gate.willAdmit")}
       </span>
     </div>
   );
 }
 
-export function ParkingDetail({ id, position }: { id: string; position: Position | null }) {
+export interface ParkingDetailProps {
+  id: string;
+  position: Position | null;
+  /** All sites (already loaded by the list), to suggest another one when this one is FULL. */
+  parkings: readonly ParkingSummary[];
+}
+
+export function ParkingDetail({ id, position, parkings }: ParkingDetailProps) {
   const { t } = useTranslation();
   const parking = useParking(id);
   useParkingRoom(id);
-  const parkings = useParkings();
-  const connection = useConnection();
   // A slot the driver tapped on the map, and the slot they confirmed. Both reset per parking (App keys by id).
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [chosenId, setChosenId] = useState<string | null>(null);
 
-  const header = (
-    <>
-      <PageHeader back />
-      {connection !== "live" && (
-        <ConnectionBanner
-          state={connection}
-          updatedAt={parking.dataUpdatedAt || parkings.dataUpdatedAt}
-        />
-      )}
-    </>
-  );
-
   if (parking.isPending) {
     return (
       <>
-        {header}
         <p className="sr-only">{t("common.loading")}</p>
         <div aria-busy="true" className="flex flex-col gap-3.5">
           <SkeletonCard />
@@ -168,7 +173,6 @@ export function ParkingDetail({ id, position }: { id: string; position: Position
     const notFound = parking.error instanceof ApiError && parking.error.status === 404;
     return (
       <>
-        {header}
         <ErrorState title={notFound ? t("driver.notFound") : undefined} />
       </>
     );
@@ -189,11 +193,10 @@ export function ParkingDetail({ id, position }: { id: string; position: Position
 
   return (
     <>
-      {header}
       <section aria-label={data.name} className="flex flex-col gap-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="text-h2 font-semibold text-ink">{data.name}</h1>
+            <h2 className="text-h2 font-semibold text-ink">{data.name}</h2>
             <p className="text-body-s text-ink-muted">{address}</p>
           </div>
           <StatusPill status={data.status} />
@@ -210,15 +213,16 @@ export function ParkingDetail({ id, position }: { id: string; position: Position
         {full && (
           <FullAlert
             name={data.name}
-            alternative={pickAlternative(parkings.data ?? [], data.id, position)}
+            alternative={pickAlternative(parkings, data.id, position)}
             position={position}
           />
         )}
 
         <SlotMap
+          parkingId={data.id}
           slots={data.slots}
           status={data.status}
-          gate={data.gate}
+          hasGate={Boolean(data.gate)}
           targetId={target?.id ?? null}
           onPick={(slotId) => {
             setPickedId(slotId);
@@ -235,7 +239,7 @@ export function ParkingDetail({ id, position }: { id: string; position: Position
           />
         )}
 
-        {data.gate && <GateCard gate={data.gate} />}
+        {data.gate && <GateCard gate={data.gate} full={full} />}
       </section>
     </>
   );

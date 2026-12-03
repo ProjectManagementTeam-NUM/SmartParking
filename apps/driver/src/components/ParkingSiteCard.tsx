@@ -34,8 +34,8 @@ export function ParkingSiteCard({ parking, slots, distanceKm }: ParkingSiteCardP
           </span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <h3 className="truncate text-h4 font-semibold text-ink">{parking.name}</h3>
-          <p className="truncate text-body-s text-ink-muted">
+          <h3 className="max-w-full text-h4 font-semibold break-words text-ink">{parking.name}</h3>
+          <p className="max-w-full text-body-s break-words text-ink-muted">
             {t("driver.address", { address: parking.address })}
           </p>
           <StatusPill status={parking.status} />

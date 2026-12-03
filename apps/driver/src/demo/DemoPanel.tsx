@@ -18,7 +18,7 @@ function Action({ onClick, children }: { onClick: () => void; children: ReactNod
     <button
       type="button"
       onClick={onClick}
-      className="h-9 rounded-ds-md border border-line-strong bg-surface px-3 text-body-s font-medium text-ink active:opacity-80"
+      className="h-11 rounded-ds-md border border-line-strong bg-surface px-3 text-body-s font-medium text-ink active:opacity-80"
     >
       {children}
     </button>
@@ -59,7 +59,7 @@ export function DemoPanel() {
   useEffect(() => startAutoTraffic(), []);
 
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2">
+    <div className="fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2">
       {open && (
         <div
           role="dialog"
@@ -102,7 +102,11 @@ export function DemoPanel() {
               onChange={setSensorsOffline}
             />
             <Toggle label="API унасан" on={state.apiDown} onChange={setApiDown} />
-            <Toggle label="Симулятор: санамсаргүй өөрчлөлт" on={state.auto} onChange={setAuto} />
+            <Toggle
+              label="Мэдрэгчтэй байр санамсаргүй өөрчлөгдөх"
+              on={state.auto}
+              onChange={setAuto}
+            />
           </div>
           <div className="mt-3 flex justify-end">
             <Action onClick={reset}>Эхний төлөв рүү</Action>

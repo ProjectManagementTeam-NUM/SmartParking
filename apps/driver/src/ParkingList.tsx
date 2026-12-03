@@ -7,12 +7,10 @@ import { MiniLot } from "./components/MiniLot";
 import { ParkingSiteCard } from "./components/ParkingSiteCard";
 import { SkeletonCard } from "./components/Skeleton";
 import { StatusDot } from "./components/StatusDot";
-import { ConnectionBanner, LiveStatus } from "./ConnectionBanner";
 import { ErrorState } from "./ErrorState";
 import { formatDistance } from "./format";
 import { parkingHref, useConnection } from "./hooks";
 import { distanceKm, pickNearestAvailable, sortByDistance, type Position } from "./nearby";
-import { PageHeader } from "./PageHeader";
 
 function Recommendation({
   parking,
@@ -32,15 +30,13 @@ function Recommendation({
 
   return (
     <section
-      aria-labelledby="recommendation-title"
+      aria-label={t("driver.recommendLabel")}
       className="flex flex-col gap-3 rounded-ds-lg bg-navy-900 p-4 shadow-e2"
     >
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-label-s font-medium text-ink-ondark">{t("driver.recommendLabel")}</p>
-          <h2 id="recommendation-title" className="text-h3 font-semibold text-white">
-            {parking.name}
-          </h2>
+          <h2 className="text-h3 font-semibold text-white">{parking.name}</h2>
           <p className="text-body-s text-ink-ondark">{lines.join(" ")}</p>
         </div>
         <MiniLot />
@@ -62,7 +58,14 @@ function Title({ subtitle }: { subtitle?: string }) {
   );
 }
 
-export function ParkingList({ position }: { position: Position | null }) {
+export function ParkingList({
+  position,
+  selectedId,
+}: {
+  position: Position | null;
+  /** Highlighted in the list when the parking is open next to it (desktop). */
+  selectedId: string | null;
+}) {
   const { t } = useTranslation();
   const parkings = useParkings();
   const connection = useConnection();
@@ -72,7 +75,6 @@ export function ParkingList({ position }: { position: Position | null }) {
   if (parkings.isPending) {
     return (
       <>
-        <PageHeader />
         <Title subtitle={t("common.loading")} />
         <div aria-busy="true" className="flex flex-col gap-3.5">
           <SkeletonCard />
@@ -83,12 +85,7 @@ export function ParkingList({ position }: { position: Position | null }) {
     );
   }
   if (parkings.isError) {
-    return (
-      <>
-        <PageHeader />
-        <ErrorState />
-      </>
-    );
+    return <ErrorState />;
   }
 
   const live = connection === "live";
@@ -102,12 +99,6 @@ export function ParkingList({ position }: { position: Position | null }) {
 
   return (
     <>
-      <PageHeader />
-      {live ? (
-        <LiveStatus updatedAt={parkings.dataUpdatedAt} />
-      ) : (
-        <ConnectionBanner state={connection} updatedAt={parkings.dataUpdatedAt} />
-      )}
       <Title
         subtitle={
           live ? t(position ? "driver.sortedByDistance" : "driver.sortedDefault") : undefined
@@ -128,7 +119,8 @@ export function ParkingList({ position }: { position: Position | null }) {
           <li key={parking.id}>
             <a
               href={parkingHref(parking.id)}
-              className="block rounded-ds-lg transition-transform active:scale-[0.99]"
+              aria-current={parking.id === selectedId ? "page" : undefined}
+              className="block rounded-ds-lg transition-transform active:scale-[0.99] aria-[current=page]:ring-2 aria-[current=page]:ring-blue-600"
             >
               <ParkingSiteCard
                 parking={parking}

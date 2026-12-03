@@ -29,10 +29,13 @@ export const en: typeof mn = {
       SIMULATED: "Simulated",
     },
     suggested: "Park here",
+    accessible: "Accessible bay",
   },
   gate: {
     label: "Entrance gate",
-    closedFull: "Entrance gate closed",
+    closedFull: "Gate closed — full",
+    willAdmit: "Lets cars in",
+    willDeny: "Keeps cars out",
     position: {
       OPEN: "Open",
       CLOSED: "Closed",
@@ -42,6 +45,7 @@ export const en: typeof mn = {
       DENIED: "Denied",
     },
     lastDecision: "Last decision: {{decision}}, {{time}}",
+    lastDecisionNoTime: "Last decision: {{decision}}",
     noDecision: "No decisions yet",
   },
   connection: {
@@ -82,6 +86,7 @@ export const en: typeof mn = {
     pickedTitle: "Your slot: {{label}}",
     suggestedRule: "Lowest-numbered free slot.",
     pickedRule: "You picked it on the slot map.",
+    sensorRule: "Real sensor ({{sensor}}).",
     sourceRule: {
       LIVE: "Real sensor.",
       SIMULATED: "Driven by the simulator.",
