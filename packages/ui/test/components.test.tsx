@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it } from "vitest";
-import { LanguageToggle, ParkingCard, StatusPill } from "../src";
+import { LanguageToggle, ParkingCard, SlotBadge, StatusPill } from "../src";
 
 const parkingA: ParkingSummary = {
   id: "A",
@@ -36,6 +36,21 @@ describe("ParkingCard", () => {
     expect(card).toHaveTextContent("Sukhbaatar Square");
     expect(card).toHaveTextContent("4/6 сул");
     expect(card).toHaveTextContent("Сул байртай");
+  });
+});
+
+describe("SlotBadge", () => {
+  it("shows the label and state", () => {
+    withI18n(<SlotBadge slot={{ label: "A3", state: "OCCUPIED" }} />);
+    const badge = screen.getByRole("group", { name: "A3" });
+    expect(badge).toHaveTextContent("Эзэлсэн");
+    expect(badge).toHaveAttribute("data-state", "OCCUPIED");
+    expect(badge).not.toHaveTextContent("Энд зогс");
+  });
+
+  it("marks the suggested slot", () => {
+    withI18n(<SlotBadge slot={{ label: "A1", state: "FREE" }} suggested />);
+    expect(screen.getByRole("group", { name: "A1" })).toHaveTextContent("Энд зогс");
   });
 });
 

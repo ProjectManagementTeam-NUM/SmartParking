@@ -1,3 +1,61 @@
 @import "tailwindcss";
 @import "@smart-parking/ui/theme.css";
+/* Bundled, not from a CDN: the demo has to work without internet. */
+@import "@fontsource/golos-text/cyrillic-400.css";
+@import "@fontsource/golos-text/cyrillic-500.css";
+@import "@fontsource/golos-text/cyrillic-600.css";
+@import "@fontsource/golos-text/cyrillic-700.css";
+@import "@fontsource/golos-text/latin-400.css";
+@import "@fontsource/golos-text/latin-500.css";
+@import "@fontsource/golos-text/latin-600.css";
+@import "@fontsource/golos-text/latin-700.css";
 @source "../../../packages/ui/src";
+
+/* Driver type ramp and elevation, from the Figma text and effect styles. */
+@theme {
+  --font-sans: "Golos Text", ui-sans-serif, system-ui, sans-serif;
+
+  --text-numeral-xl: 44px;
+  --text-numeral-xl--line-height: 44px;
+  --text-numeral-xl--letter-spacing: -1.5px;
+  --text-h2: 30px;
+  --text-h2--line-height: 36px;
+  --text-h2--letter-spacing: -0.6px;
+  --text-numeral-l: 28px;
+  --text-numeral-l--line-height: 32px;
+  --text-numeral-l--letter-spacing: -0.8px;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
+  --text-h3--letter-spacing: -0.2px;
+  --text-body-l: 18px;
+  --text-body-l--line-height: 28px;
+  --text-h4: 16px;
+  --text-h4--line-height: 22px;
+  --text-body-m: 16px;
+  --text-body-m--line-height: 24px;
+  --text-body-s: 14px;
+  --text-body-s--line-height: 20px;
+  --text-label-s: 12px;
+  --text-label-s--line-height: 16px;
+  --text-label-s--letter-spacing: 0.1px;
+  --text-label-xs: 11px;
+  --text-label-xs--line-height: 16px;
+  --text-label-xs--letter-spacing: 0.1px;
+
+  --radius-ds-sm: 6px;
+  --radius-ds-md: 10px;
+  --radius-ds-lg: 14px;
+
+  --shadow-e1: 0 1px 2px 0 rgb(11 27 58 / 0.06), 0 2px 6px 0 rgb(11 27 58 / 0.04);
+  --shadow-e2: 0 2px 4px 0 rgb(11 27 58 / 0.08), 0 16px 32px -8px rgb(11 27 58 / 0.12);
+  --shadow-focus: 0 0 0 4px rgb(47 107 255 / 0.35);
+}
+
+body {
+  @apply bg-canvas font-sans text-ink antialiased;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
