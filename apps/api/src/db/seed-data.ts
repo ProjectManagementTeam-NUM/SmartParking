@@ -24,6 +24,16 @@ export interface SeedOptions {
   simulatedState?: "FREE" | "OCCUPIED";
 }
 
+/**
+ * Names printed on the physical model's stickers, by slot index (A1…A6, B1…B6). Slot ids stay A1…B6
+ * (firmware, protocol and tests use them); screens show the label. A1–A2 and B1 are the HC-SR04
+ * slots S1, S2, S3. Placement on the model: SITE_LAYOUT in @smart-parking/shared.
+ */
+export const STICKER_LABELS = {
+  A: ["A-04", "A-05", "A-01", "A-02", "A-03", "A-06"],
+  B: ["B-02", "B-01", "B-03", "B-04", "B-05", "B-06"],
+} as const;
+
 function slotsFor(
   parkingId: "A" | "B",
   liveCount: number,
@@ -36,7 +46,7 @@ function slotsFor(
     return {
       id,
       parkingId,
-      label: id,
+      label: STICKER_LABELS[parkingId][index]!,
       source: live ? "LIVE" : "SIMULATED",
       // Live slots stay UNKNOWN until their ESP32 reports.
       state: live ? "UNKNOWN" : simulatedState,

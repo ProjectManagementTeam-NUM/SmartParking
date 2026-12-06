@@ -46,8 +46,17 @@ describe("GET /api/parkings/:id", () => {
   it("returns slots in label order and the gate", async () => {
     const res = await request(createTestApp(prisma).app).get("/api/parkings/B").expect(200);
     const detail = ParkingDetail.parse(res.body);
-    expect(detail.slots.map((s) => s.id)).toEqual(["B1", "B2", "B3", "B4", "B5", "B6"]);
-    expect(detail.slots[0]).toMatchObject({
+    expect(detail.slots.map((s) => s.label)).toEqual([
+      "B-01",
+      "B-02",
+      "B-03",
+      "B-04",
+      "B-05",
+      "B-06",
+    ]);
+    expect(detail.slots.map((s) => s.id)).toEqual(["B2", "B1", "B3", "B4", "B5", "B6"]);
+    expect(detail.slots.find((s) => s.id === "B1")).toMatchObject({
+      label: "B-02",
       source: "LIVE",
       state: "UNKNOWN",
       deviceId: "esp32-b",
