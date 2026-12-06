@@ -25,7 +25,7 @@ export const en: typeof mn = {
       UNKNOWN: "Unknown",
     },
     source: {
-      LIVE: "Live",
+      LIVE: "Real sensor",
       SIMULATED: "Simulated",
     },
     suggested: "Park here",

@@ -5,11 +5,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
-import { App } from "./App";
-import "./index.css";
+import { App } from "./app/App";
+import "./styles/globals.css";
 
 const i18n = initI18n();
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

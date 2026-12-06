@@ -22,7 +22,7 @@ export const mn = {
       UNKNOWN: "Тодорхойгүй",
     },
     source: {
-      LIVE: "Бодит",
+      LIVE: "Бодит мэдрэгч",
       SIMULATED: "Симуляци",
     },
     suggested: "Энд зогс",
