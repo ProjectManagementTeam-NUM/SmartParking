@@ -1,25 +1,41 @@
-import React from "react";
-import type { ParkingDetail } from "@smart-parking/shared";
+import type { EventRecord, ParkingDetail } from "@smart-parking/shared";
+import { useTranslation } from "react-i18next";
 
 interface StatCardsProps {
   parking: ParkingDetail;
-  gatePosition: "OPEN" | "CLOSED";
-  todayEntries?: number;
+  events: EventRecord[];
 }
 
-export function StatCards({ parking, gatePosition, todayEntries = 142 }: StatCardsProps) {
+function formatGateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+export function StatCards({ parking, events }: StatCardsProps) {
+  const { t } = useTranslation();
   const free = parking.freeCount;
   const total = parking.totalCount;
   const occupancyPercent = total > 0 ? Math.round(((total - free) / total) * 100) : 0;
 
-  // Breakdown of live vs simulated
   const liveSlots = parking.slots.filter((s) => s.source === "LIVE");
   const freeLive = liveSlots.filter((s) => s.state === "FREE").length;
   const freeSim = parking.slots.filter((s) => s.source === "SIMULATED" && s.state === "FREE").length;
 
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const todayGateOpenedCount = events.filter(
+    (e) =>
+      e.type === "gate.opened" &&
+      e.parkingId === parking.id &&
+      e.createdAt.startsWith(todayPrefix),
+  ).length;
+
+  const lastDecision = parking.gate?.lastDecision;
+  const lastDecisionTime = formatGateTime(parking.gate?.lastDecisionAt);
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {/* Card 1: Free / Total Slots */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -33,26 +49,36 @@ export function StatCards({ parking, gatePosition, todayEntries = 142 }: StatCar
                 strokeWidth={2}
                 d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
               />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+              />
             </svg>
           </div>
         </div>
         <div className="mt-3 flex items-baseline gap-2">
           <span className="text-3xl font-extrabold text-navy-900">{free}</span>
-          <span className="text-base font-semibold text-slate-400">/ {total} сул</span>
+          <span className="text-base font-semibold text-slate-400">
+            / {total} {t("slot.state.FREE").toLowerCase()}
+          </span>
         </div>
         <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
           <span>
-            Бодит: <b className="text-navy-900">{freeLive}</b> · Симуляци:{" "}
-            <b className="text-navy-900">{freeSim}</b>
+            {t("slot.source.LIVE")}: <b className="text-navy-900">{freeLive}</b> ·{" "}
+            {t("slot.source.SIMULATED")}: <b className="text-navy-900">{freeSim}</b>
           </span>
-          <span className="inline-flex items-center text-green-600 font-semibold">
-            {free > 0 ? "Сул байртай" : "Дүүрсэн"}
+          <span
+            className={`inline-flex items-center font-semibold ${
+              parking.status === "AVAILABLE" ? "text-free-text" : "text-occupied-text"
+            }`}
+          >
+            {t(`parking.status.${parking.status}`)}
           </span>
         </div>
       </div>
 
-      {/* Card 2: Occupancy Rate */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -72,31 +98,29 @@ export function StatCards({ parking, gatePosition, todayEntries = 142 }: StatCar
         <div className="mt-3 flex items-baseline gap-2">
           <span className="text-3xl font-extrabold text-navy-900">{occupancyPercent}%</span>
           <span className="text-xs font-semibold text-slate-400">
-            {occupancyPercent >= 90 ? "Маш их ачаалал" : occupancyPercent >= 60 ? "Дундаж" : "Хэвийн"}
+            {t(`parking.status.${parking.status}`)}
           </span>
         </div>
-        {/* Progress bar */}
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
           <div
             className={`h-full transition-all duration-500 rounded-full ${
               occupancyPercent >= 90
-                ? "bg-red-500"
+                ? "bg-occupied"
                 : occupancyPercent >= 60
-                ? "bg-amber-500"
-                : "bg-green-500"
+                  ? "bg-warning"
+                  : "bg-free"
             }`}
             style={{ width: `${occupancyPercent}%` }}
           />
         </div>
       </div>
 
-      {/* Card 3: Today's Entries */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Өнөөдрийн нэвтрэлт
           </p>
-          <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-free-bg text-free-text">
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
                 strokeLinecap="round"
@@ -108,26 +132,26 @@ export function StatCards({ parking, gatePosition, todayEntries = 142 }: StatCar
           </div>
         </div>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-3xl font-extrabold text-navy-900">{todayEntries}</span>
-          <span className="text-base font-semibold text-slate-400">машин</span>
+          <span className="text-3xl font-extrabold text-navy-900">{todayGateOpenedCount}</span>
+          <span className="text-base font-semibold text-slate-400">нэвтрэлт</span>
         </div>
-        <div className="mt-3 flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
-          <span>↑ 12%</span>
-          <span className="text-slate-400 font-normal">өчигдрийн дунджаас</span>
-        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          {t("dashboard.eventTypes.gate.opened")}
+        </p>
       </div>
 
-      {/* Card 4: Gate Status */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Орох хаалтын төлөв
+            {t("gate.label")}
           </p>
           <div
             className={`flex size-9 items-center justify-center rounded-lg ${
-              gatePosition === "OPEN"
-                ? "bg-green-100 text-green-700"
-                : "bg-slate-100 text-slate-600"
+              lastDecision === "OPENED"
+                ? "bg-free-bg text-free-text"
+                : lastDecision === "DENIED"
+                  ? "bg-occupied-bg text-occupied-text"
+                  : "bg-unknown-bg text-unknown-text"
             }`}
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -142,22 +166,28 @@ export function StatCards({ parking, gatePosition, todayEntries = 142 }: StatCar
         </div>
         <div className="mt-3 flex items-baseline gap-2">
           <span
-            className={`text-2xl font-extrabold tracking-tight ${
-              gatePosition === "OPEN" ? "text-green-600" : "text-navy-900"
+            className={`text-xl font-extrabold tracking-tight ${
+              lastDecision === "OPENED"
+                ? "text-free-text"
+                : lastDecision === "DENIED"
+                  ? "text-occupied-text"
+                  : "text-navy-900"
             }`}
           >
-            {gatePosition === "OPEN" ? "НЭЭЛТТЭЙ" : "ХААЛТТАЙ"}
+            {lastDecision ? t(`gate.decision.${lastDecision}`) : t("gate.noDecision")}
           </span>
-          <span
-            className={`size-2.5 rounded-full ${
-              gatePosition === "OPEN" ? "bg-green-500 animate-pulse" : "bg-slate-400"
-            }`}
-          />
         </div>
         <p className="mt-3 text-xs text-slate-500 truncate">
-          {parking.gate?.lastDecision === "OPENED"
-            ? "Сүүлд: Машин нэвтрүүлсэн"
-            : "Сүүлд: Нэвтрэхээс татгалзсан"}
+          {lastDecision
+            ? lastDecisionTime
+              ? t("gate.lastDecision", {
+                  decision: t(`gate.decision.${lastDecision}`),
+                  time: lastDecisionTime,
+                })
+              : t("gate.lastDecisionNoTime", {
+                  decision: t(`gate.decision.${lastDecision}`),
+                })
+            : t("gate.noDecision")}
         </p>
       </div>
     </div>

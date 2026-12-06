@@ -1,29 +1,33 @@
-import React from "react";
-import type { ParkingId } from "../demo/store";
+import type { RealtimeStatus } from "@smart-parking/api-client/react";
+import type { ParkingSummary } from "@smart-parking/shared";
+import { LanguageToggle } from "@smart-parking/ui";
+import { useTranslation } from "react-i18next";
 
 interface HeaderProps {
-  selectedParkingId: ParkingId;
-  onSelectParking: (id: ParkingId) => void;
-  socketConnected: boolean;
-  lang: "mn" | "en";
-  onToggleLang: () => void;
+  parkings: ParkingSummary[];
+  selectedParkingId: string;
+  onSelectParking: (id: string) => void;
+  realtimeStatus: RealtimeStatus;
   onOpenMobileMenu: () => void;
 }
 
 export function Header({
+  parkings,
   selectedParkingId,
   onSelectParking,
-  socketConnected,
-  lang,
-  onToggleLang,
+  realtimeStatus,
   onOpenMobileMenu,
 }: HeaderProps) {
+  const { t } = useTranslation();
+  const activeParking = parkings.find((p) => p.id === selectedParkingId);
+  const connected = realtimeStatus === "connected";
+
   return (
     <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Hamburger + Title */}
         <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onOpenMobileMenu}
             aria-label="Цэс нээх"
             className="flex lg:hidden size-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-navy-900 hover:bg-slate-100"
@@ -39,86 +43,60 @@ export function Header({
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate text-sm sm:text-base font-bold text-navy-900">
-                {selectedParkingId === "A"
-                  ? "Зогсоол A — Сүхбаатарын талбай"
-                  : "Зогсоол B — Энхтайваны өргөн чөлөө"}
-              </h2>
-              <span className="hidden sm:inline-flex shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                Төв удирдлага
-              </span>
-            </div>
-            <p className="hidden sm:block text-xs text-slate-500">
-              Бодит цагийн автоматжуулсан хяналтын систем
-            </p>
+            <h1 className="truncate text-sm sm:text-base font-bold text-navy-900">
+              {t("app.dashboardTitle")}
+            </h1>
+            {activeParking && (
+              <p className="hidden sm:block truncate text-xs text-slate-500">
+                {activeParking.name} · {activeParking.address}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Right Controls */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Realtime Status Indicator */}
-          <div className="flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] sm:text-xs font-medium text-green-700">
+          <div
+            className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] sm:text-xs font-medium ${
+              connected
+                ? "border-free/30 bg-free-bg text-free-text"
+                : "border-occupied/30 bg-occupied-bg text-occupied-text"
+            }`}
+          >
             <span className="relative flex size-2">
-              {socketConnected && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
+              {connected && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-free opacity-75" />
               )}
               <span
                 className={`relative inline-flex size-2 rounded-full ${
-                  socketConnected ? "bg-green-600" : "bg-red-600"
+                  connected ? "bg-free" : "bg-occupied"
                 }`}
               />
             </span>
-            <span className="hidden sm:inline">
-              {socketConnected ? "Шууд холбогдсон" : "Сүлжээ тасарсан"}
-            </span>
-            <span className="sm:hidden">{socketConnected ? "Шууд" : "Тасарсан"}</span>
+            <span>{connected ? t("connection.live") : t("connection.offline")}</span>
           </div>
 
-          {/* Language switch */}
-          <button
-            onClick={onToggleLang}
-            className="flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            {lang === "mn" ? "🇲🇳 МН" : "🇬🇧 EN"}
-          </button>
-
-          {/* Operator Profile */}
-          <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-            <div className="flex size-8 items-center justify-center rounded-full bg-blue-600 font-bold text-white text-xs shadow-sm">
-              БЭ
-            </div>
-            <div className="hidden md:block text-left">
-              <p className="text-xs font-bold text-navy-900 leading-none">Б. Энхжин</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Оператор</p>
-            </div>
-          </div>
+          <LanguageToggle />
         </div>
       </div>
 
-      {/* Site Switcher Bar (Compact on Mobile, Inline feel on Desktop) */}
-      <div className="mt-3 flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 w-full sm:w-fit">
-        <button
-          onClick={() => onSelectParking("A")}
-          className={`flex-1 sm:flex-none rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
-            selectedParkingId === "A"
-              ? "bg-white text-navy-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Зогсоол A (6 байр)
-        </button>
-        <button
-          onClick={() => onSelectParking("B")}
-          className={`flex-1 sm:flex-none rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
-            selectedParkingId === "B"
-              ? "bg-white text-navy-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Зогсоол B (6 байр)
-        </button>
-      </div>
+      {parkings.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 w-full sm:w-fit">
+          {parkings.map((parking) => (
+            <button
+              type="button"
+              key={parking.id}
+              onClick={() => onSelectParking(parking.id)}
+              className={`flex-1 sm:flex-none rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+                selectedParkingId === parking.id
+                  ? "bg-white text-navy-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              {parking.name} ({t("parking.free", { free: parking.freeCount, total: parking.totalCount })})
+            </button>
+          ))}
+        </div>
+      )}
     </header>
   );
 }

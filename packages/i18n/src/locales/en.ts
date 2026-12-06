@@ -107,6 +107,18 @@ export const en: typeof mn = {
   },
   dashboard: {
     sites: "Sites",
+    overrideConfirm:
+      "{{label}} has a real sensor ({{sensor}}). Override the sensor state manually?",
+    online: "Online",
+    offline: "Offline",
+    eventTypes: {
+      "slot.changed": "Slot state changed",
+      "slot.overridden": "Slot overridden by operator",
+      "gate.opened": "Gate opened",
+      "gate.denied": "Gate denied",
+      "device.online": "Device online",
+      "device.offline": "Device offline",
+    },
   },
   landing: {
     heroTitle: "Make your parking smart",
