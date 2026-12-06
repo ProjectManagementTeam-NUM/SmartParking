@@ -1,3 +1,33 @@
 @import "tailwindcss";
 @import "@smart-parking/ui/theme.css";
+
+/* Cyrillic & Latin Golos Text fonts */
+@import "@fontsource/golos-text/cyrillic-400.css";
+@import "@fontsource/golos-text/cyrillic-500.css";
+@import "@fontsource/golos-text/cyrillic-600.css";
+@import "@fontsource/golos-text/cyrillic-700.css";
+@import "@fontsource/golos-text/latin-400.css";
+@import "@fontsource/golos-text/latin-500.css";
+@import "@fontsource/golos-text/latin-600.css";
+@import "@fontsource/golos-text/latin-700.css";
+
 @source "../../../packages/ui/src";
+
+@theme {
+  --font-sans: "Golos Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --radius-ds-sm: 6px;
+  --radius-ds-md: 10px;
+  --radius-ds-lg: 14px;
+  --radius-ds-xl: 18px;
+
+  --shadow-e1: 0 1px 3px 0 rgb(11 27 58 / 0.06), 0 2px 6px 0 rgb(11 27 58 / 0.04);
+  --shadow-e2: 0 4px 6px -1px rgb(11 27 58 / 0.08), 0 16px 32px -8px rgb(11 27 58 / 0.12);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #f8fafc;
+  color: #0b1b3a;
+  -webkit-font-smoothing: antialiased;
+}

@@ -104,6 +104,18 @@ export const mn = {
   },
   dashboard: {
     sites: "Зогсоолууд",
+    overrideConfirm:
+      "{{label}} нь бодит мэдрэгчтэй ({{sensor}}) байр. Мэдрэгчийн утгыг гараар дарж бичих үү?",
+    online: "Онлайн",
+    offline: "Offline",
+    eventTypes: {
+      "slot.changed": "Байрны төлөв өөрчлөгдсөн",
+      "slot.overridden": "Оператор төлөв өөрчилсөн",
+      "gate.opened": "Хаалт нэвтрүүлсэн",
+      "gate.denied": "Нэвтрэлт татгалзсан",
+      "device.online": "Төхөөрөмж холбогдсон",
+      "device.offline": "Төхөөрөмж салгагдсан",
+    },
   },
   landing: {
     heroTitle: "Зогсоолоо ухаалаг болгоё",

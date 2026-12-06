@@ -7,6 +7,8 @@ import type { RealtimeSocket } from "./realtime";
 export const queryKeys = {
   parkings: ["parkings"] as const,
   parking: (id: string) => ["parkings", id] as const,
+  devices: ["devices"] as const,
+  events: (limit: number) => ["events", limit] as const,
 };
 
 /** "disconnected" = the socket dropped, so what is on screen may be stale. */
@@ -32,6 +34,8 @@ export function ApiProvider({ client, queryClient, socket, children }: ApiProvid
     // On (re)connect we may have missed events, so refetch too.
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.parkings });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     };
     // slot.updated only reaches the parking:<id> room (see useParkingRoom). It also covers changes
     // that leave freeCount alone (e.g. a slot going UNKNOWN), which never send parking.updated.
@@ -41,10 +45,18 @@ export function ApiProvider({ client, queryClient, socket, children }: ApiProvid
         queryKey: typeof parkingId === "string" ? queryKeys.parking(parkingId) : queryKeys.parkings,
       });
     };
+    const refreshDevices = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices });
+    };
+    const refreshEvents = () => {
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+    };
     const up = () => setStatus("connected");
     const down = () => setStatus("disconnected");
     socket.on(SOCKET_EVENTS.parkingUpdated, refresh);
     socket.on(SOCKET_EVENTS.slotUpdated, refreshParking);
+    socket.on(SOCKET_EVENTS.deviceUpdated, refreshDevices);
+    socket.on(SOCKET_EVENTS.eventCreated, refreshEvents);
     socket.on("connect", refresh);
     socket.on("connect", up);
     socket.on("disconnect", down);
@@ -52,6 +64,8 @@ export function ApiProvider({ client, queryClient, socket, children }: ApiProvid
     return () => {
       socket.off(SOCKET_EVENTS.parkingUpdated, refresh);
       socket.off(SOCKET_EVENTS.slotUpdated, refreshParking);
+      socket.off(SOCKET_EVENTS.deviceUpdated, refreshDevices);
+      socket.off(SOCKET_EVENTS.eventCreated, refreshEvents);
       socket.off("connect", refresh);
       socket.off("connect", up);
       socket.off("disconnect", down);
@@ -84,6 +98,22 @@ export function useParkings() {
 export function useParking(id: string) {
   const client = useApiClient();
   return useQuery({ queryKey: queryKeys.parking(id), queryFn: () => client.getParking(id) });
+}
+
+export function useDevices() {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.devices,
+    queryFn: () => (client.getDevices ? client.getDevices() : Promise.resolve([])),
+  });
+}
+
+export function useEvents(limit = 50) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.events(limit),
+    queryFn: () => (client.getEvents ? client.getEvents(limit) : Promise.resolve([])),
+  });
 }
 
 /** Several parkings with their slots, e.g. a slot strip per list card. Refetched on parking.updated like the rest. */
