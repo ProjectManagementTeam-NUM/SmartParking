@@ -1,7 +1,35 @@
 /* Shared design tokens. Apps import this after `@import "tailwindcss";` */
 @theme {
   --color-brand: #0f766e;
+
+  /* Slot / parking status */
   --color-free: #16a34a;
+  --color-free-bg: #e7f6ec;
+  --color-free-text: #137a3a;
   --color-occupied: #dc2626;
-  --color-unknown: #9ca3af;
+  --color-occupied-bg: #fdecec;
+  --color-occupied-text: #b42020;
+  --color-unknown: #9aa3af;
+  --color-unknown-bg: #f0f2f5;
+  --color-unknown-text: #4b5563;
+  --color-warning: #d97706;
+  --color-warning-bg: #fef3e2;
+  --color-warning-text: #92400e;
+  --color-barrier: #e0392c;
+
+  /* Smart Parking design system (Figma "Smart Parking POC — UI/UX") */
+  --color-navy-900: #0b1b3a;
+  --color-navy-700: #1e3a6e;
+  --color-navy-600: #2b4a80;
+  --color-blue-50: #eef3ff;
+  --color-blue-600: #2f6bff;
+  --color-blue-700: #1f55e0;
+  --color-canvas: #f5f7fa;
+  --color-subtle: #eef1f5;
+  --color-surface: #ffffff;
+  --color-line: #e2e7ef;
+  --color-line-strong: #c9d1dd;
+  --color-ink: #0b1b3a;
+  --color-ink-muted: #4d5a6e;
+  --color-ink-ondark: #a9b6cc;
 }
