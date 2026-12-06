@@ -19,8 +19,10 @@
   --surface: var(--color-surface);
   --surface-high: var(--color-surface-high);
   --cyan: var(--color-accent);
-  --mint: var(--color-success);
-  --coral: var(--color-danger);
+  --mint: var(--color-free, #22c55e);
+  --coral: var(--color-occupied, #ef4444);
+  --unknown: var(--color-unknown, #9aa3af);
+  --blue: var(--color-blue-600, #2f6bff);
   --white: var(--color-content);
   --muted: var(--color-content-muted);
   --line: rgb(255 255 255 / 9%);

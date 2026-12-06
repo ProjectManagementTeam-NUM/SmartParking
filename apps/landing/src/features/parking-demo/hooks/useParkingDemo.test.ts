@@ -3,8 +3,8 @@ import { DEMO_LOCATIONS } from "../data/demoLocations";
 import { countAvailableSlots, parkingDemoReducer } from "./useParkingDemo";
 
 describe("parking demo state", () => {
-  it("counts available and recommended slots as open", () => {
-    expect(countAvailableSlots(DEMO_LOCATIONS.A)).toBe(3);
+  it("counts only FREE slots as available", () => {
+    expect(countAvailableSlots(DEMO_LOCATIONS.A)).toBe(2);
     expect(countAvailableSlots(DEMO_LOCATIONS.B)).toBe(0);
   });
 

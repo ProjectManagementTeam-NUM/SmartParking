@@ -1,5 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Onest:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
+@import "@smart-parking/ui/theme.css";
 @import "./tokens.css";
 @import "./base.css";
 @import "./hero-and-scene.css";

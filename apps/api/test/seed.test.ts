@@ -38,6 +38,19 @@ describe("seed", () => {
     expect(simulated.every((s) => s.deviceId === "simulator" && s.state === "FREE")).toBe(true);
   });
 
+  it("can start simulated slots OCCUPIED (physical model: fixed toy cars)", async () => {
+    await seed(prisma, TEST_KEYS, { simulatedState: "OCCUPIED" });
+    try {
+      const simulated = await prisma.slot.findMany({ where: { source: "SIMULATED" } });
+      expect(simulated).toHaveLength(9);
+      expect(simulated.every((s) => s.state === "OCCUPIED")).toBe(true);
+      const live = await prisma.slot.findMany({ where: { source: "LIVE" } });
+      expect(live.every((s) => s.state === "UNKNOWN")).toBe(true);
+    } finally {
+      await seed(prisma, TEST_KEYS); // restore the default baseline for later tests
+    }
+  });
+
   it("stores hashed device keys, never plain text", async () => {
     const device = await prisma.device.findUniqueOrThrow({ where: { id: "esp32-a" } });
     expect(device.apiKeyHash).toBe(hashDeviceKey(TEST_KEYS["esp32-a"]));

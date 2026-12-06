@@ -3,8 +3,12 @@ dist/
 dev-dist/
 coverage/
 .env
+.env.local
 *.log
 .DS_Store
 firmware/.pio/
 firmware/include/config.h
 .superpowers/
+firmware/micropython/config.py
+__pycache__/
+.pytest_cache/
