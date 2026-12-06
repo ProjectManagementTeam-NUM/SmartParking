@@ -52,7 +52,9 @@ describe("Landing App", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /B зогсоол дүүрсэн/ }));
     expect(screen.getByRole("tabpanel", { name: "Зогсоол A-ийн загвар" })).toBeInTheDocument();
-    expect(screen.getByText("Энд зогс", { selector: ".parking-spot small" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Энд зогс", { selector: ".parking-spot .suggest-tag" }),
+    ).toBeInTheDocument();
   });
 
   it("submits a pilot request to the backend", async () => {

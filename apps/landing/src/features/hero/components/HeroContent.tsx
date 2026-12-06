@@ -3,7 +3,10 @@ import { ButtonLink } from "../../../components/ui/Button";
 import { heroValues } from "../../../data/landingContent";
 
 export function HeroContent() {
-  const driverUrl = import.meta.env.VITE_DRIVER_URL ?? "http://localhost:5173";
+  // Same host as the landing page, so the link also works from a phone on the demo network.
+  const driverUrl =
+    import.meta.env.VITE_DRIVER_URL ??
+    `${window.location.protocol}//${window.location.hostname}:5173`;
 
   return (
     <div className="hero__copy reveal is-visible">
@@ -26,7 +29,7 @@ export function HeroContent() {
           Демо үзэх <ArrowDownRight />
         </ButtonLink>
         <ButtonLink variant="ghost" href={driverUrl}>
-          Driver апп <ArrowRight />
+          Driver апп нээх <ArrowRight />
         </ButtonLink>
       </div>
       <div className="hero__values" aria-label="SmartParking-ийн гол үнэ цэнэ">

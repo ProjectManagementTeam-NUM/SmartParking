@@ -1,4 +1,4 @@
-import type { Slot, SlotSource, SlotState } from "@smart-parking/shared";
+import { SENSOR_NO, type Slot, type SlotSource, type SlotState } from "@smart-parking/shared";
 import type { DemoLocationId, DemoParkingLocations } from "../types";
 
 const STICKER_LABELS = {
@@ -6,11 +6,12 @@ const STICKER_LABELS = {
   B: ["B-02", "B-01", "B-03", "B-04", "B-05", "B-06"],
 } as const;
 
-const LIVE_COUNT: Record<DemoLocationId, number> = { A: 2, B: 1 };
+// Offline fallback = the REQ-17 moment on the physical model: fixed bays hold toy cars,
+// sensor bays A-04/A-05 are free, and the first car has just taken B-02 (B is FULL).
 const FREE_LABELS = new Set(["A-04", "A-05"]);
 
 function makeSlot(locationId: DemoLocationId, index: number, label: string): Slot {
-  const source: SlotSource = index < LIVE_COUNT[locationId] ? "LIVE" : "SIMULATED";
+  const source: SlotSource = label in SENSOR_NO ? "LIVE" : "SIMULATED";
   const state: SlotState = FREE_LABELS.has(label) ? "FREE" : "OCCUPIED";
 
   return {

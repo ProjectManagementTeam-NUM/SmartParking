@@ -10,8 +10,8 @@ type ParkingGridProps = {
 };
 
 function getSlotClass(slot: Slot, recommendedSlotId: string | null) {
-  if (slot.id === recommendedSlotId) return "is-suggested";
-  if (slot.state === "FREE") return "is-free";
+  if (slot.state === "FREE")
+    return slot.id === recommendedSlotId ? "is-free is-suggested" : "is-free";
   if (slot.state === "UNKNOWN") return "is-unknown";
   return "is-occupied";
 }
@@ -25,7 +25,7 @@ export function ParkingGrid({ locationId, slots, recommendedSlotId }: ParkingGri
     if (!slot) return <div className="parking-spot parking-spot--missing" aria-hidden="true" />;
     const recommended = slot.id === recommendedSlotId;
     const sensor = SENSOR_NO[slot.label];
-    const stateLabel = recommended ? t("slot.suggested") : t(`slot.state.${slot.state}`);
+    const stateLabel = t(`slot.state.${slot.state}`);
 
     return (
       <div key={slot.id} className={`parking-spot ${getSlotClass(slot, recommendedSlotId)}`}>
@@ -37,14 +37,17 @@ export function ParkingGrid({ locationId, slots, recommendedSlotId }: ParkingGri
         </div>
         {slot.state === "OCCUPIED" ? (
           <CarFront />
-        ) : recommended ? (
-          <Check />
         ) : slot.state === "UNKNOWN" ? (
           <CircleHelp />
         ) : (
           <CircleParking />
         )}
         <small>{stateLabel}</small>
+        {recommended && (
+          <span className="suggest-tag">
+            <Check /> {t("slot.suggested")}
+          </span>
+        )}
         {sensor && (
           <span className="sensor-tag">
             {sensor} · {t("slot.source.LIVE")}
