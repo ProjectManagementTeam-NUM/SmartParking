@@ -22,6 +22,8 @@ export type ContentCard = {
   title: string;
   description: string;
   icon: LucideIcon;
+  image?: string;
+  imageAlt?: string;
 };
 
 export const problems: ContentCard[] = [
@@ -75,31 +77,43 @@ export const features: ContentCard[] = [
     title: "Төлөв илрүүлэх мэдрэгч",
     description: "Зогсоол бүрийн бодит төлөвийг төхөөрөмжийн түвшинд илрүүлэх суурь шийдэл.",
     icon: RadioTower,
+    image: "/images/features/sensor.jpg",
+    imageAlt: "Мэдрэгч суурилуулах боломжтой орчин үеийн дотор зогсоол",
   },
   {
     title: "Байр бүрийн мэдээлэл",
     description: "Сул, эзэлсэн болон тодорхойгүй төлөвийг ойлгомжтой ялган харуулна.",
     icon: Database,
+    image: "/images/features/space-status.jpg",
+    imageAlt: "Дээрээс авсан дугаарласан автомашины зогсоолууд",
   },
   {
     title: "Автомат хаалтын удирдлага",
     description: "Нэвтрэх урсгалыг зогсоолын багтаамжтай уялдуулах боломжтой архитектур.",
     icon: ShieldCheck,
+    image: "/images/features/access-gate.jpg",
+    imageAlt: "Автомашин нэвтэрч буй автомат хаалт",
   },
   {
     title: "Операторын хяналтын самбар",
     description: "Байгууллагын ашиглалт, төлөвийг нэг дороос ажиглах нэгдсэн орчин.",
     icon: BarChart3,
+    image: "/images/features/operator-dashboard.jpg",
+    imageAlt: "Операторын дэлгэц дээрх аналитик үзүүлэлтүүд",
   },
   {
     title: "Олон байршлын мэдээлэл",
     description: "Өөр өөр зогсоолыг нэг бүтэц дотор өргөжүүлэн удирдах боломж.",
     icon: Layers3,
+    image: "/images/features/multi-location.jpg",
+    imageAlt: "Шөнийн олон хэсэгт хуваагдсан зогсоолын агаарын зураг",
   },
   {
     title: "Вебээр харах боломж",
     description: "Тусгай төхөөрөмж шаардахгүй, ойлгомжтой веб интерфэйсээр мэдээлэл хүргэнэ.",
     icon: CloudCog,
+    image: "/images/features/web-access.jpg",
+    imageAlt: "Зөөврийн компьютер болон утсан дээр нээгдсэн веб хяналтын самбар",
   },
 ];
 

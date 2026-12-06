@@ -26,11 +26,12 @@
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .feature-card { min-height: 380px; padding: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 23px; background: var(--surface); transition: transform .3s, border-color .3s; }
 .feature-card:hover { transform: translateY(-6px); border-color: rgba(97,200,243,.25); }
-.feature-card__visual { position: relative; display: grid; place-items: center; height: 185px; overflow: hidden; border-radius: 16px; background: radial-gradient(circle, rgba(97,200,243,.13), transparent 56%), #121821; }
-.feature-card__visual > svg { position: relative; z-index: 2; width: 44px; height: 44px; padding: 10px; border: 1px solid rgba(97,200,243,.3); border-radius: 14px; color: var(--cyan); background: rgba(97,200,243,.08); box-shadow: 0 0 40px rgba(97,200,243,.17); }
-.visual-orbit { position: absolute; width: 120px; height: 120px; border: 1px solid rgba(97,200,243,.16); border-radius: 50%; }
-.visual-orbit::before, .visual-orbit::after { content: ""; position: absolute; inset: 16px; border: inherit; border-radius: inherit; }
-.visual-orbit::after { inset: -35px; }
+.feature-card__visual { position: relative; height: 185px; overflow: hidden; border-radius: 16px; background: #121821; }
+.feature-card__visual::after { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgba(7,14,21,.06), rgba(7,14,21,.48)), linear-gradient(115deg, rgba(24,127,168,.16), transparent 58%); pointer-events: none; }
+.feature-card__visual > img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.78) contrast(1.06); transition: transform .55s ease, filter .4s ease; }
+.feature-card:hover .feature-card__visual > img { transform: scale(1.045); filter: saturate(.95) contrast(1.08); }
+.feature-card__icon { position: absolute; z-index: 3; right: 14px; bottom: 14px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(124,218,255,.42); border-radius: 13px; color: var(--cyan); background: rgba(10,27,39,.82); box-shadow: 0 10px 30px rgba(0,0,0,.3), 0 0 28px rgba(97,200,243,.14); backdrop-filter: blur(9px); }
+.feature-card__icon svg { width: 20px; height: 20px; }
 .visual-grid { position: absolute; inset: 0; opacity: .35; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 24px 24px; mask-image: radial-gradient(circle, black, transparent 70%); }
 .feature-card > div:last-child { padding: 24px 16px 18px; }
 .feature-index { color: var(--cyan); font-size: 9px; letter-spacing: .12em; }
